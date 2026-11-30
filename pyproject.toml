@@ -55,6 +55,7 @@ lint.extend-select = ["Q"]
 
 [dependency-groups]
 dev = [
+    "matplotlib>=3.11.2",
     "pre-commit>=4.6.1",
     "pytest>=9.1.1",
 ]
