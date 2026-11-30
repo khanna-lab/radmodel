@@ -8,7 +8,6 @@ place_id,name,type,subtype,tier,capacity,parent_id,overflow_capacity
 2003,yard,shared,yard,,,2011,
 2004,education_building,shared,education,,,2011,
 2005,industries_building,shared,industry,,,2011,
-2006,visiting_room,shared,visit_room,,,2011,
 2007,medical,shared,medical,,,2011,
 2008,chapel,shared,chapel,,,2011,
 2009,barber,shared,barber,,,2011,

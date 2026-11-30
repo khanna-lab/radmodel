@@ -24,7 +24,6 @@ Facility (Moran Medium)
     ├── Yard × 1
     ├── Education Building × 1
     ├── Industries Building × 1
-    ├── Visiting Room × 1
     ├── Medical × 1         (contains the MI isolation cells)
     ├── Barber × 1
     ├── Chapel × 1
