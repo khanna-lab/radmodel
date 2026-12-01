@@ -24,7 +24,6 @@ Facility (Moran Medium)
     ├── Yard × 1
     ├── Education Building × 1
     ├── Industries Building × 1
-    ├── Visiting Room × 1
     ├── Medical × 1         (contains the MI isolation cells)
     ├── Barber × 1
     ├── Chapel × 1
@@ -64,7 +63,7 @@ Cell
   - housing_category ∈ {GP, RH, MI}
   - bunk_capacity = 2       # 3 for overflow cells
 
-SharedPlace                  # dining_room, gym, yard, education, industry, visit, medical, chapel, barber, segregation, dayroom, shower
+SharedPlace                  # dining_room, gym, yard, education, industry, medical, chapel, barber, segregation, dayroom, shower
   - place_id (int)
   - name (str)
   - place_type (str)
@@ -99,7 +98,7 @@ ng_residents.csv (extended — adds columns):
 
 `place_type` is a closed enum grounded in the rule book:
 `cell, dayroom, shower, dining_room, gym, yard, education, industry,
- visit_room, medical, chapel, barber, segregation`.
+ medical, chapel, barber, segregation`.
 
 ## 5. Place_id allocation
 
@@ -109,7 +108,7 @@ Sequential, deterministic, ordered by:
 2. Segregation cells (RH): place_ids 580–609
 3. Medical isolation cells (MI): place_ids 610–629
 4. Module sub-places (dayroom A, shower A, dayroom B, shower B, …): place_ids 630–649
-5. Facility-shared places (2× dining, gym, yard, education, industries, visit, medical, chapel, barber, segregation): place_ids 650+
+5. Facility-shared places (2× dining, gym, yard, education, industries, medical, chapel, barber, segregation): place_ids 650+
 
 Stable across re-runs given the same seed.
 
