@@ -71,7 +71,7 @@ Observed behavior to check:
 
 - The schedule is looked up with `t == tick`, but `t` is in minutes and `tick` counts 15-minute steps (#64).
 - A resident whose `current_place_type` has no matching column (`outdoor`) has no row after step 2, so they are absent from that tick (#46).
-- `update_counts` uses an inner join, so a place with nobody in it this tick is dropped from `place_data`, and it does not come back when residents return. Checked with a three-place example: after two ticks, `place_data` was empty.
+- `update_counts` uses an inner join, so a place with nobody in it this tick is dropped from `place_data`, and it does not come back when residents return. Checked with a three-place example: after two ticks, `place_data` was empty. (#67)
 
 ## 6–8. Expose, progress, log
 
