@@ -69,11 +69,7 @@ facility:
     - name: industries_building
       place_type: industry
       capacity: null
-
-    - name: visiting_room
-      place_type: visit_room
-      capacity: null
-
+      
     - name: medical
       place_type: medical
       capacity: null

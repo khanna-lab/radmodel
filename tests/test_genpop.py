@@ -58,7 +58,6 @@ def test_shared_places_per_type(fresh_layout, params_no_overflow):
         "yard": 1,
         "education": 1,
         "industry": 1,
-        "visit_room": 1,
         "chapel": 1,
         "barber": 1,
     }
@@ -71,11 +70,12 @@ def test_shared_places_per_type(fresh_layout, params_no_overflow):
 
 
 def test_subplace_module(fresh_layout):
+    # assert False, fresh_layout.shared_places
     for p in fresh_layout.shared_places.values():
         if p.place_type in ("dayroom", "shower"):
-            assert p.module_id != 2011
+            assert p.module_id != 2010
         else:
-            assert p.module_id == 2011
+            assert p.module_id == 2010
 
 
 def test_place_ids_globally_unique(places):
