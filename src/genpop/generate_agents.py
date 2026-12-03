@@ -4,6 +4,7 @@ import random
 import numpy as np
 import polars as pl
 
+from radmodel.common import TICK_DURATION, TICKS_PER_DAY
 from radmodel.layout import Layout
 
 
@@ -80,9 +81,10 @@ def generate_schedule(schedule_id: int) -> pl.DataFrame:
     pl.DataFrame
         Schedule information
     """
+    ticks_per_hour = 60 // TICK_DURATION
     acts = {
         "schedule_id": schedule_id,
-        "start": [0, 19 * 60],
+        "start": [0, 19 * ticks_per_hour],
         "place_type": ["cell", "cell"],
         "risk": 1,
     }
@@ -92,21 +94,36 @@ def generate_schedule(schedule_id: int) -> pl.DataFrame:
     lunch = random.choice([11, 12, 13])
     dinner = random.choice([17, 18])
 
-    acts["start"] += [breakfast * 60, lunch * 60, dinner * 60]
+    acts["start"] += [
+        breakfast * ticks_per_hour,
+        lunch * ticks_per_hour,
+        dinner * ticks_per_hour,
+    ]
     acts["place_type"] += ["cafeteria"] * 3
 
     # randomly generate activity times
-    morning_acts = [a * 60 for a in range(breakfast + 1, lunch)]
+    morning_acts = [a * ticks_per_hour for a in range(breakfast + 1, lunch)]
     acts["start"] += morning_acts
     acts["place_type"] += ["morning_act"] * len(morning_acts)
     for a in range(lunch + 1, dinner):
-        acts["start"].append(a * 60)
+        acts["start"].append(a * ticks_per_hour)
         acts["place_type"].append(
             random.choice(["outdoor", "afternoon_act", "afternoon_act"])
         )
 
     acts_df = pl.DataFrame(acts)
-    acts_df.sort(by="start")
+
+    # Get the "start" of the next schedule row and use it to create the "end" of each row
+    acts_df = (
+        acts_df.sort(by="start")
+        .with_columns(pl.col("start").shift(-1).alias("end_tmp"))
+        .with_columns(  # accounts for last schedule row, which should end at midnight
+            end=pl.when(pl.col("end_tmp").is_null())
+            .then(TICKS_PER_DAY)
+            .otherwise(pl.col("end_tmp"))
+        )
+        .drop("end_tmp")
+    )
     # TODO are there evening acts?
 
     return acts_df

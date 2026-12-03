@@ -2,8 +2,6 @@ import numpy as np
 
 TICK_DURATION = 15
 TICKS_PER_DAY = int(24 * (60 / TICK_DURATION))
-# midnight in mins
-MIDNIGHT = 24 * 60
 
 SUSCEPTIBLE = np.int32(0)
 EXPOSED = np.int32(1)
