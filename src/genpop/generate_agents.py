@@ -112,10 +112,12 @@ def generate_schedule(schedule_id: int) -> pl.DataFrame:
         )
 
     acts_df = pl.DataFrame(acts)
+
+    # Get the "start" of the next schedule row and use it to create the "end" of each row
     acts_df = (
         acts_df.sort(by="start")
         .with_columns(pl.col("start").shift(-1).alias("end_tmp"))
-        .with_columns(
+        .with_columns(  # accounts for last schedule row, which should end at midnight
             end=pl.when(pl.col("end_tmp").is_null())
             .then(TICKS_PER_DAY)
             .otherwise(pl.col("end_tmp"))
