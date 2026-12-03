@@ -85,7 +85,7 @@ def test_place_ids_globally_unique(places):
 def test_generate_schedule():
     schedule = generate_agents.generate_schedule(0)
     assert (
-        schedule.select([pl.arg_where(pl.col("start") % 60 == 0)]).shape[0]
+        schedule.select([pl.arg_where(pl.col("start") % 4 == 0)]).shape[0]
         == schedule.shape[0]
     ), "Not all activities are hourly"
 

@@ -8,7 +8,7 @@ from radmodel.population import Places, create_residents, create_schedules
 def test_create_schedules():
     schedules = create_schedules("./tests/test_params/schedules.csv")
     num_schedules = schedules.unique("schedule_id").select(pl.len()).item(0, 0)
-    assert schedules.shape[0] == num_schedules * 1440, (
+    assert schedules.shape[0] == num_schedules * 24 * 4, (
         f"Wrong number of schedules or timesteps. Expected 10*1440, got {schedules.shape[0]}."
     )
     assert schedules.shape[1] == 6, (
