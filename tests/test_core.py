@@ -17,9 +17,8 @@ def test_init_model(fresh_model, model_params):
         "next_transition",
         "current_place",
     ]
-    assert (
-        fresh_model.current_agent_data.columns.sort()
-        == [
+    assert sorted(fresh_model.current_agent_data.columns) == sorted(
+        [
             "module_id",
             "schedule_id",
             "cafeteria",
@@ -36,7 +35,7 @@ def test_init_model(fresh_model, model_params):
             "place_type",
             "risk",
             "t",
-        ].sort()
+        ]
     )
     assert fresh_model.current_agent_data.shape == (100, 16)
     exposed = fresh_model.agent_data.filter(pl.col("state") == "exposed")
