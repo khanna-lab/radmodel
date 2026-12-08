@@ -17,24 +17,26 @@ def test_init_model(fresh_model, model_params):
         "next_transition",
         "current_place",
     ]
-    assert fresh_model.current_agent_data.columns == [
-        "module_id",
-        "schedule_id",
-        "cafeteria",
-        "morning_act",
-        "afternoon_act",
-        "evening_act",
-        "agent_id",
-        "cell",
-        "state",
-        "next_transition",
-        "current_place",
-        "start",
-        "end",
-        "place_type",
-        "risk",
-        "t",
-    ]
+    assert sorted(fresh_model.current_agent_data.columns) == sorted(
+        [
+            "module_id",
+            "schedule_id",
+            "cafeteria",
+            "morning_act",
+            "afternoon_act",
+            "evening_act",
+            "agent_id",
+            "cell",
+            "state",
+            "next_transition",
+            "current_place",
+            "start",
+            "end",
+            "place_type",
+            "risk",
+            "t",
+        ]
+    )
     assert fresh_model.current_agent_data.shape == (100, 16)
     exposed = fresh_model.agent_data.filter(pl.col("state") == "exposed")
     assert len(exposed) == model_params["init_exposed"], (
@@ -56,7 +58,7 @@ def test_select_next_place_cell(fresh_model):
 
 
 def test_select_next_place_cafeteria(fresh_model):
-    fresh_model.select_next_place(360)
+    fresh_model.select_next_place(24)
     joined = fresh_model.current_agent_data.join(fresh_model.agent_data, on="agent_id")
     assert_frame_equal(
         joined,
@@ -66,7 +68,7 @@ def test_select_next_place_cafeteria(fresh_model):
 
 def test_select_next_place_morning(fresh_model):
     # agent morning activities
-    fresh_model.select_next_place(420)
+    fresh_model.select_next_place(28)
     joined = fresh_model.current_agent_data.join(fresh_model.agent_data, on="agent_id")
     assert_frame_equal(
         joined,

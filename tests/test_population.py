@@ -1,6 +1,7 @@
 import polars as pl
 from polars.testing import assert_frame_equal
 
+from radmodel.common import TICKS_PER_DAY
 from radmodel.layout import Layout
 from radmodel.population import Places, create_residents, create_schedules
 
@@ -8,11 +9,12 @@ from radmodel.population import Places, create_residents, create_schedules
 def test_create_schedules():
     schedules = create_schedules("./tests/test_params/schedules.csv")
     num_schedules = schedules.unique("schedule_id").select(pl.len()).item(0, 0)
-    assert schedules.shape[0] == num_schedules * 1440, (
-        f"Wrong number of schedules or timesteps. Expected 10*1440, got {schedules.shape[0]}."
+    expected_schedules = num_schedules * TICKS_PER_DAY
+    assert schedules.shape[0] == num_schedules * 24 * 4, (
+        f"Wrong number of schedules or timesteps. Expected {expected_schedules}, got {schedules.shape[0]}."
     )
     assert schedules.shape[1] == 6, (
-        f"Wrong number of columns in schedules df. Expected 6, got {schedules.shape[1]}."
+        f"Wrong number of columns in schedules df. Expected {num_schedules}, got {schedules.shape[1]}."
     )
 
 
