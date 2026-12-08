@@ -222,7 +222,7 @@ class Model:
             The current tick in the simulation.
         """
         agent_data = self.agent_data.join(
-            self.schedule_data.filter(pl.col("t") == tick).with_columns(
+            self.schedule_data.filter(pl.col("t") == tick % TICKS_PER_DAY).with_columns(
                 current_place_type=pl.col("place_type")
             ),
             on="schedule_id",

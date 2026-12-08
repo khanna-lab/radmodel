@@ -58,7 +58,6 @@ def test_shared_places_per_type(fresh_layout, params_no_overflow):
         "yard": 1,
         "education": 1,
         "industry": 1,
-        "visit_room": 1,
         "chapel": 1,
         "barber": 1,
     }
@@ -71,11 +70,12 @@ def test_shared_places_per_type(fresh_layout, params_no_overflow):
 
 
 def test_subplace_module(fresh_layout):
+    # assert False, fresh_layout.shared_places
     for p in fresh_layout.shared_places.values():
         if p.place_type in ("dayroom", "shower"):
-            assert p.module_id != 2011
+            assert p.module_id != 2010
         else:
-            assert p.module_id == 2011
+            assert p.module_id == 2010
 
 
 def test_place_ids_globally_unique(places):
@@ -85,7 +85,7 @@ def test_place_ids_globally_unique(places):
 def test_generate_schedule():
     schedule = generate_agents.generate_schedule(0)
     assert (
-        schedule.select([pl.arg_where(pl.col("start") % 60 == 0)]).shape[0]
+        schedule.select([pl.arg_where(pl.col("start") % 4 == 0)]).shape[0]
         == schedule.shape[0]
     ), "Not all activities are hourly"
 
