@@ -445,7 +445,7 @@ def transition(current_agent_data: pl.DataFrame, matrix: pl.DataFrame):
     cols = matrix.columns
     cols.remove("state")
     agent_data = current_agent_data.join(matrix, on="state")
-    matrix.with_columns(
+    matrix = matrix.with_columns(
         pl.concat_list(pl.exclude("state"))
         .map_elements(lambda x: np.random.choice(cols, p=x), return_dtype=pl.String)
         .alias("random")
