@@ -1,8 +1,35 @@
+from unittest.mock import patch
+
+import numpy as np
 import polars as pl
+from mpi4py import MPI
 from polars.testing import assert_frame_equal
 
+from radmodel.core import Model, create_duration_matrix, create_trans_matrix
+from radmodel.population import create_schedules
 
-def test_init_model(fresh_model, model_params):
+
+def test_init_model(model_params, residents, places_obj):
+    schedule = create_schedules(model_params["schedule_file"])
+    with patch("numpy.random.default_rng") as mock_default_rng:
+        mock_rng = mock_default_rng.return_value
+        mock_rng.choice.return_value = "test"
+        mock_rng.permutation.return_value = np.array(
+            ["exposed"] * model_params["init_exposed"]
+            + ["susceptible"] * (len(residents) - model_params["init_exposed"])
+        )
+        fresh_model = Model(
+            comm=MPI.COMM_WORLD,
+            schedule_data=schedule,
+            agent_data=residents,
+            place_data=places_obj,
+            stoe=model_params["stoe"],
+            trans_matrix=create_trans_matrix(model_params["transition_matrix"]),
+            duration_matrix=create_duration_matrix(model_params),
+            seed=0,  # we want a set seed for every test
+            params=model_params,
+        )
+
     assert fresh_model.agent_data.shape == (100, 11)
     assert fresh_model.agent_data.columns == [
         "module_id",

@@ -1,5 +1,4 @@
 import os
-import random
 
 import numpy as np
 import polars as pl
@@ -11,6 +10,7 @@ from radmodel.layout import Layout
 def generate_agents(
     num_persons: int,
     places_file: str | os.PathLike,
+    seed: int | None = None,
     output_file: str | None = None,
     save_output: bool = True,
 ) -> pl.DataFrame:
@@ -31,6 +31,7 @@ def generate_agents(
         Agent data
     """
     print("Warning: Using Single Schedule 0")
+    rng: np.random.Generator = np.random.default_rng(seed)
 
     layout = Layout.load_from_csv(places_file)
     n_mods = len(layout.modules)
@@ -39,9 +40,9 @@ def generate_agents(
 
     # generate activities for each agent
     place_types = [item.place_id for item in layout.shared_places.values()]
-    morning = random.choices(place_types, k=num_persons)
-    afternoon = random.choices(place_types, k=num_persons)
-    evening = random.choices(place_types, k=num_persons)
+    morning = rng.choice(place_types, size=num_persons)
+    afternoon = rng.choice(place_types, size=num_persons)
+    evening = rng.choice(place_types, size=num_persons)
 
     # create base dataframe
     agents_df = pl.DataFrame(
@@ -69,7 +70,7 @@ def generate_agents(
     return agents_df
 
 
-def generate_schedule(schedule_id: int) -> pl.DataFrame:
+def generate_schedule(schedule_id: int, seed: int | None = None) -> pl.DataFrame:
     """Generates a schedule for an agent.
 
     Parameters
@@ -82,6 +83,8 @@ def generate_schedule(schedule_id: int) -> pl.DataFrame:
         Schedule information
     """
     ticks_per_hour = 60 // TICK_DURATION
+    rng: np.random.Generator = np.random.default_rng(seed)
+
     acts = {
         "schedule_id": schedule_id,
         "start": [0, 19 * ticks_per_hour],
@@ -90,9 +93,9 @@ def generate_schedule(schedule_id: int) -> pl.DataFrame:
     }
 
     # Define schedule mealtimes
-    breakfast = random.choice([6, 7])
-    lunch = random.choice([11, 12, 13])
-    dinner = random.choice([17, 18])
+    breakfast = rng.choice([6, 7])
+    lunch = rng.choice([11, 12, 13])
+    dinner = rng.choice([17, 18])
 
     acts["start"] += [
         breakfast * ticks_per_hour,
@@ -108,7 +111,7 @@ def generate_schedule(schedule_id: int) -> pl.DataFrame:
     for a in range(lunch + 1, dinner):
         acts["start"].append(a * ticks_per_hour)
         acts["place_type"].append(
-            random.choice(["outdoor", "afternoon_act", "afternoon_act"])
+            rng.choice(["outdoor", "afternoon_act", "afternoon_act"])
         )
 
     acts_df = pl.DataFrame(acts)

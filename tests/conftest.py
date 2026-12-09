@@ -1,6 +1,6 @@
 import os
-import random
 
+import numpy as np
 import pytest
 from mpi4py import MPI
 from pandas import read_csv
@@ -43,10 +43,9 @@ def params_no_overflow():
 @pytest.fixture(scope="session")
 def agents(tmp_path_factory):
     # set seed for reproducibility
-    random.seed(1)
     d = tmp_path_factory.mktemp("agents")
     return generate_agents.generate_agents(
-        100, "./tests/test_params", os.path.join(str(d), "residents.csv")
+        100, "./tests/test_params", 1, os.path.join(str(d), "residents.csv")
     )
 
 
@@ -74,6 +73,33 @@ def fresh_model(model_params, fresh_layout):
         stoe=model_params["stoe"],
         trans_matrix=create_trans_matrix(model_params["transition_matrix"]),
         duration_matrix=create_duration_matrix(model_params),
-        seed=model_params["random_seed"],
+        seed=0,  # we want a set seed for every test
         params=model_params,
     )
+
+
+class FakeRNG:
+    def __init__(self, indices):
+        # Provide the exact indices you want selected on each call
+        self.indices = iter(indices)
+
+    def choice(self, a, size=None, replace=True, p=None, axis=0, shuffle=True):
+        # Handle integer input (e.g., rng.choice(5) behaves like range(5))
+        population = np.arange(a) if isinstance(a, (int, np.integer)) else np.asarray(a)
+
+        if size is None:
+            return population[next(self.indices)]
+
+        count = int(np.prod(size))
+        selected = [population[next(self.indices)] for _ in range(count)]
+        return np.array(selected).reshape(size)
+
+
+@pytest.fixture(scope="session")
+def residents():
+    return create_residents("./tests/test_params/residents.csv")
+
+
+@pytest.fixture(scope="session")
+def places_obj(fresh_layout):
+    return Places(fresh_layout.place_data)
