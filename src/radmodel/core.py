@@ -153,13 +153,13 @@ class Model:
         )
 
         # add correct location information for each t
-        self.agent_current_data = self.current_agent_data.unpivot(
-            on=["cell", "cafeteria", "morning_act", "afternoon_act", "evening_act"],
-            index=~pl.selectors.by_name(
-                ["cell", "cafeteria", "morning_act", "afternoon_act", "evening_act"]
-            ),
-            value_name="place",
-        ).filter(pl.col("variable") == pl.col("place_type"))
+        # self.current_agent_data = self.current_agent_data.unpivot(
+        #     on=["cell", "cafeteria", "morning_act", "afternoon_act", "evening_act"],
+        #     index=~pl.selectors.by_name(
+        #         ["cell", "cafeteria", "morning_act", "afternoon_act", "evening_act"]
+        #     ),
+        #     value_name="place",
+        # ).filter(pl.col("variable") == pl.col("place_type"))
 
     def _init_exposed(self, n_exposed: int):
         """Initiates exposed agents.
@@ -173,7 +173,7 @@ class Model:
         k, scale = self.duration_matrix[EXPOSED]
 
         # randomly select agent states
-        self.agent_data = self.agent_data.with_columns(
+        self.current_agent_data = self.current_agent_data.with_columns(
             state=self.rng.permutation(
                 ["susceptible"] * (self.agent_data.shape[0] - n_exposed)
                 + ["exposed"] * n_exposed
@@ -181,12 +181,13 @@ class Model:
         )
 
         max_int = np.iinfo(np.uint32).max
-        self.agent_data = self.agent_data.with_columns(
+        self.current_agent_data = self.current_agent_data.with_columns(
             next_transition=pl.when(pl.col("state") == "exposed")
             .then(
                 pl.lit(
                     (
-                        np.random.gamma(k, scale, len(self.agent_data)) * TICKS_PER_DAY
+                        np.random.gamma(k, scale, len(self.current_agent_data))
+                        * TICKS_PER_DAY
                     ).astype(int)
                 )
             )
