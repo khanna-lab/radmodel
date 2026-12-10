@@ -120,7 +120,9 @@ class Model:
         params : dict[str, Any]
             The model parameters.
         """
-        self.rng: np.random.Generator = np.random.default_rng(seed)
+        self.rng: np.random.Generator = np.random.default_rng(
+            seed if seed != 0 else None
+        )
         self.schedule_data = schedule_data
         self.place_data = place_data
 

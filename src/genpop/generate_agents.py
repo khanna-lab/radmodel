@@ -31,7 +31,7 @@ def generate_agents(
         Agent data
     """
     print("Warning: Using Single Schedule 0")
-    rng: np.random.Generator = np.random.default_rng(seed)
+    rng: np.random.Generator = np.random.default_rng(seed if seed != 0 else None)
 
     layout = Layout.load_from_csv(places_file)
     n_mods = len(layout.modules)
@@ -83,7 +83,7 @@ def generate_schedule(schedule_id: int, seed: int | None = None) -> pl.DataFrame
         Schedule information
     """
     ticks_per_hour = 60 // TICK_DURATION
-    rng: np.random.Generator = np.random.default_rng(seed)
+    rng: np.random.Generator = np.random.default_rng(seed if seed != 0 else None)
 
     acts = {
         "schedule_id": schedule_id,
