@@ -13,7 +13,6 @@ def test_init_model(model_params, residents, places_obj):
     schedule = create_schedules(model_params["schedule_file"])
     with patch("numpy.random.default_rng") as mock_default_rng:
         mock_rng = mock_default_rng.return_value
-        mock_rng.choice.return_value = "test"
         mock_rng.permutation.return_value = np.array(
             ["exposed"] * model_params["init_exposed"]
             + ["susceptible"] * (len(residents) - model_params["init_exposed"])

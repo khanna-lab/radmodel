@@ -172,7 +172,6 @@ class Model:
         """
         k, scale = self.duration_matrix[EXPOSED]
 
-        print(len(self.rng.permutation(["x", "y"])))
         # randomly select agent states
         self.agent_data = self.agent_data.with_columns(
             state=self.rng.permutation(
