@@ -112,7 +112,7 @@ class Model:
         stoe : float
             The standard time of exposure.
         trans_matrix : pl.DataFrame
-            The transmission matrix.
+            The transition matrix.
         duration_matrix : np.array
             The duration matrix.
         seed : int

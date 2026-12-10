@@ -13,7 +13,7 @@ places_log_file: $outdir/counts_by_place.csv
 
 stoe: 0.9
 
-transition_matrix: ./tests/test_params/transition_matrix.json
+transition_matrix_file: ./tests/test_params/transition_matrix.json
 
 exposed_duration_mean: 3.5
 exposed_duration_k: 6
