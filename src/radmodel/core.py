@@ -152,15 +152,6 @@ class Model:
             self.schedule_data.filter(pl.col("t") == 0), on="schedule_id"
         )
 
-        # add correct location information for each t
-        # self.current_agent_data = self.current_agent_data.unpivot(
-        #     on=["cell", "cafeteria", "morning_act", "afternoon_act", "evening_act"],
-        #     index=~pl.selectors.by_name(
-        #         ["cell", "cafeteria", "morning_act", "afternoon_act", "evening_act"]
-        #     ),
-        #     value_name="place",
-        # ).filter(pl.col("variable") == pl.col("place_type"))
-
     def _init_exposed(self, n_exposed: int):
         """Initiates exposed agents.
 
