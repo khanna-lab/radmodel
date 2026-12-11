@@ -70,7 +70,7 @@ def generate_agents(
     return agents_df
 
 
-def generate_schedule(schedule_id: int, seed: int | None = None) -> pl.DataFrame:
+def generate_schedule(schedule_id: int, rng: np.random.Generator) -> pl.DataFrame:
     """Generates a schedule for an agent.
 
     Parameters
@@ -83,7 +83,6 @@ def generate_schedule(schedule_id: int, seed: int | None = None) -> pl.DataFrame
         Schedule information
     """
     ticks_per_hour = 60 // TICK_DURATION
-    rng: np.random.Generator = np.random.default_rng(seed if seed != 0 else None)
 
     acts = {
         "schedule_id": schedule_id,
@@ -132,7 +131,9 @@ def generate_schedule(schedule_id: int, seed: int | None = None) -> pl.DataFrame
     return acts_df
 
 
-def generate_schedules(num_schedules: int, output_file: str) -> pl.DataFrame:
+def generate_schedules(
+    num_schedules: int, output_file: str, rng: np.random.Generator
+) -> pl.DataFrame:
     """Generates all baseline schedules.
 
     Parameters
@@ -142,6 +143,6 @@ def generate_schedules(num_schedules: int, output_file: str) -> pl.DataFrame:
     output_file
         File location to save.
     """
-    dfs = pl.concat([generate_schedule(i) for i in range(num_schedules)])
+    dfs = pl.concat([generate_schedule(i, rng) for i in range(num_schedules)])
     dfs.write_csv(output_file)
     return dfs

@@ -1,5 +1,6 @@
 import os
 
+import numpy as np
 import pytest
 from mpi4py import MPI
 from pandas import read_csv
@@ -62,7 +63,7 @@ def model_params(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def fresh_model(model_params, fresh_layout):
+def fresh_model(model_params, fresh_layout, rng):
     schedule = create_schedules(model_params["schedule_file"])
     return Model(
         comm=MPI.COMM_WORLD,
@@ -72,7 +73,7 @@ def fresh_model(model_params, fresh_layout):
         stoe=model_params["stoe"],
         trans_matrix=create_trans_matrix(model_params["transition_matrix"]),
         duration_matrix=create_duration_matrix(model_params),
-        seed=0,  # we want a set seed for every test
+        rng=rng,
         params=model_params,
     )
 
@@ -85,3 +86,8 @@ def residents():
 @pytest.fixture(scope="session")
 def places_obj(fresh_layout):
     return Places(fresh_layout.place_data)
+
+
+@pytest.fixture(scope="session")
+def rng():
+    return np.random.default_rng(0)

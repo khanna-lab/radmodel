@@ -93,7 +93,7 @@ class Model:
         stoe: float,
         trans_matrix: np.ndarray,
         duration_matrix: np.ndarray,
-        seed: int,
+        rng: np.random.Generator,
         params: dict[str, Any],
     ):
         """Initialize the model with the given parameters.
@@ -120,9 +120,7 @@ class Model:
         params : dict[str, Any]
             The model parameters.
         """
-        self.rng: np.random.Generator = np.random.default_rng(
-            seed if seed != 0 else None
-        )
+        self.rng = rng
         self.schedule_data = schedule_data
         self.place_data = place_data
 
