@@ -9,7 +9,7 @@ from radmodel.core import Model, create_duration_matrix, create_trans_matrix
 from radmodel.population import create_schedules
 
 
-def test_init_model(model_params, residents, places_obj, rng):
+def test_init_model(model_params, residents, places_obj):
     schedule = create_schedules(model_params["schedule_file"])
     with patch("numpy.random.default_rng") as mock_default_rng:
         mock_results = np.array(
@@ -20,7 +20,8 @@ def test_init_model(model_params, residents, places_obj, rng):
         mock_rng.permutation.return_value = mock_results
         mock_rng.gamma.return_value = list(
             range(10000)
-        )  # want unique values for each call
+        )  # want unique values for each rng.gamma call
+        rng = np.random.default_rng()
         fresh_model = Model(
             comm=MPI.COMM_WORLD,
             schedule_data=schedule,
