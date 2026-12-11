@@ -115,8 +115,8 @@ class Model:
             The transmission matrix.
         duration_matrix : np.array
             The duration matrix.
-        seed : int
-            The random seed.
+        rng : np.random.Generator
+            The random number generator seed.
         params : dict[str, Any]
             The model parameters.
         """

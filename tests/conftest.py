@@ -41,11 +41,10 @@ def params_no_overflow():
 
 
 @pytest.fixture(scope="session")
-def agents(tmp_path_factory):
-    # set seed for reproducibility
+def agents(tmp_path_factory, rng):
     d = tmp_path_factory.mktemp("agents")
     return generate_agents.generate_agents(
-        100, "./tests/test_params", 1, os.path.join(str(d), "residents.csv")
+        100, "./tests/test_params", rng, os.path.join(str(d), "residents.csv")
     )
 
 

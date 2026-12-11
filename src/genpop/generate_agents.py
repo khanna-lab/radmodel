@@ -10,7 +10,7 @@ from radmodel.layout import Layout
 def generate_agents(
     num_persons: int,
     places_file: str | os.PathLike,
-    seed: int | None = None,
+    rng: np.random.Generator,
     output_file: str | None = None,
     save_output: bool = True,
 ) -> pl.DataFrame:
@@ -22,6 +22,8 @@ def generate_agents(
         number of agents to generate
     places_file: str | os.PathLike
         Path to a .csv file containing places
+    rng: np.random.Generator
+        Random number generator to use for this function
     output_file: str | os.PathLike
         Path to save outputs
 
@@ -31,7 +33,6 @@ def generate_agents(
         Agent data
     """
     print("Warning: Using Single Schedule 0")
-    rng: np.random.Generator = np.random.default_rng(seed if seed != 0 else None)
 
     layout = Layout.load_from_csv(places_file)
     n_mods = len(layout.modules)

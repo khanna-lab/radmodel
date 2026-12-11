@@ -8,8 +8,7 @@ from . import core, population
 from .layout import Layout
 
 
-def run(params: dict, comm, seed=None):
-    rng = np.random.default_rng()
+def run(params: dict, comm, rng):
     fname = params["schedule_file"]
     schedule = population.create_schedules(fname)
     fname = params["places_file"]
@@ -55,7 +54,7 @@ def main():
             params[k] = v
     os.makedirs(out_dir, exist_ok=True)
     # get seed if set. a seed of "None" will create a fully random seed
-    run(params, MPI.COMM_WORLD, params.get("seed"))
+    run(params, MPI.COMM_WORLD, np.random.default_rng(params.get("seed")))
 
 
 if __name__ == "__main__":
