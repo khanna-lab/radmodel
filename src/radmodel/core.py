@@ -116,7 +116,7 @@ class Model:
         duration_matrix : np.array
             The duration matrix.
         rng : np.random.Generator
-            The random number generator seed.
+            The random number generator.
         params : dict[str, Any]
             The model parameters.
         """

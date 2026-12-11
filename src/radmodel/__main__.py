@@ -54,7 +54,7 @@ def main():
             params[k] = v
     os.makedirs(out_dir, exist_ok=True)
     # get seed if set. a seed of "None" will create a fully random seed
-    run(params, MPI.COMM_WORLD, np.random.default_rng(params.get("seed")))
+    run(params, MPI.COMM_WORLD, np.random.default_rng(params["random_seed"]))
 
 
 if __name__ == "__main__":
