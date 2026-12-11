@@ -1,5 +1,5 @@
 stop.at: 2880.2
-random_seed: 0
+random_seed: 42
 
 init_exposed: 5
 
