@@ -1,5 +1,6 @@
 import os
 
+import numpy as np
 from mpi4py import MPI
 from repast4py.parameters import create_args_parser, init_params
 
@@ -7,7 +8,7 @@ from . import core, population
 from .layout import Layout
 
 
-def run(params: dict, comm):
+def run(params: dict, comm, rng):
     fname = params["schedule_file"]
     schedule = population.create_schedules(fname)
     fname = params["places_file"]
@@ -28,7 +29,7 @@ def run(params: dict, comm):
         stoe,
         trans_matrix,
         duration_matrix,
-        params["random_seed"],
+        rng,
         params,
     )
     model.run()
@@ -52,7 +53,8 @@ def main():
             #     v = v.replace("$JOBNAME", os.getenv("SLURM_JOB_NAME"))
             params[k] = v
     os.makedirs(out_dir, exist_ok=True)
-    run(params, MPI.COMM_WORLD)
+    # get seed if set. a seed of "None" will create a fully random seed
+    run(params, MPI.COMM_WORLD, np.random.default_rng(params["random_seed"]))
 
 
 if __name__ == "__main__":

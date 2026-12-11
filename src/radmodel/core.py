@@ -93,7 +93,7 @@ class Model:
         stoe: float,
         trans_matrix: np.ndarray,
         duration_matrix: np.ndarray,
-        seed: int,
+        rng: np.random.Generator,
         params: dict[str, Any],
     ):
         """Initialize the model with the given parameters.
@@ -115,12 +115,12 @@ class Model:
             The transmission matrix.
         duration_matrix : np.array
             The duration matrix.
-        seed : int
-            The random seed.
+        rng : np.random.Generator
+            The random number generator.
         params : dict[str, Any]
             The model parameters.
         """
-        self.rng: np.random.Generator = np.random.default_rng(seed)
+        self.rng = rng
         self.schedule_data = schedule_data
         self.place_data = place_data
 

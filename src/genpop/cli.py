@@ -1,4 +1,5 @@
 import click
+import numpy as np
 
 from genpop import generate_agents, generate_layout
 
@@ -31,7 +32,10 @@ def cli():
     required=True,
 )
 def create_persons(num_persons: int, places_file, output_file):
-    generate_agents.generate_agents(num_persons, places_file, output_file)
+    rng = (
+        np.random.default_rng()
+    )  # TODO this is not reproducible, check how this should be handled
+    generate_agents.generate_agents(num_persons, places_file, rng, output_file)
 
 
 @cli.command("create_schedules")
@@ -50,7 +54,9 @@ def create_persons(num_persons: int, places_file, output_file):
     required=True,
 )
 def create_schedules(num_schedules: int, output_file):
-    generate_agents.generate_schedules(num_schedules, output_file)
+    generate_agents.generate_schedules(
+        num_schedules, output_file, np.random.default_rng()
+    )
 
 
 @cli.command("create_places")

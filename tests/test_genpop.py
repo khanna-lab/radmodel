@@ -82,17 +82,17 @@ def test_place_ids_globally_unique(places):
     assert len(places["place_id"]) == len(set(places["place_id"]))
 
 
-def test_generate_schedule():
-    schedule = generate_agents.generate_schedule(0)
+def test_generate_schedule(rng):
+    schedule = generate_agents.generate_schedule(0, rng)
     assert (
         schedule.select([pl.arg_where(pl.col("start") % 4 == 0)]).shape[0]
         == schedule.shape[0]
     ), "Not all activities are hourly"
 
 
-def test_generate_schedules(tmp_path_factory):
+def test_generate_schedules(tmp_path_factory, rng):
     d = tmp_path_factory.mktemp("schedules")
-    generate_agents.generate_schedules(10, os.path.join(str(d), "schedules.csv"))
+    generate_agents.generate_schedules(10, os.path.join(str(d), "schedules.csv"), rng)
     with open(os.path.join(str(d), "schedules.csv")) as f:
         schedules = f.readlines()[1:]
     schedule_ids = []
