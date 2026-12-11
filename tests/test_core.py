@@ -18,6 +18,9 @@ def test_init_model(model_params, residents, places_obj, rng):
         )
         mock_rng = mock_default_rng.return_value
         mock_rng.permutation.return_value = mock_results
+        mock_rng.gamma.return_value = list(
+            range(10000)
+        )  # want unique values for each call
         fresh_model = Model(
             comm=MPI.COMM_WORLD,
             schedule_data=schedule,
@@ -69,9 +72,9 @@ def test_init_model(model_params, residents, places_obj, rng):
     assert len(exposed) == model_params["init_exposed"], (
         f"Number of exposed agents should be {model_params['init_exposed']}. Got {len(exposed)}."
     )
-    assert len(exposed.select(pl.col("next_transition")).unique()) != 1, (
-        "Next transition values should be varied."
-    )
+    assert len(exposed.select(pl.col("next_transition")).unique()) == len(
+        exposed.select(pl.col("next_transition"))
+    ), "Next transition values should be varied."
     assert_series_equal(
         fresh_model.current_agent_data["state"].cast(pl.String),
         pl.Series("state", mock_results),
