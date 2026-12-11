@@ -1,5 +1,9 @@
+from unittest.mock import patch
+
 import polars as pl
 from polars.testing import assert_frame_equal
+
+from radmodel.core import create_trans_matrix
 
 
 def test_init_model(fresh_model, model_params):
@@ -80,3 +84,12 @@ def test_select_next_place_morning(fresh_model):
     assert len(joined.unique("current_place")) != len(joined), (
         "Morning activities should not be fully unique."
     )
+
+
+def test_transition(fresh_model):
+    exposed_agents = fresh_model.current_agent_data.filter(pl.col("state") == "exposed")
+    exposed_agents = fresh_model.current_agent_data.filter(pl.col("state") == "exposed")
+    susceptible_agents = fresh_model.current_agent_data.filter(
+        pl.col("state") == "susceptible"
+    )
+    trans_matrix = create_trans_matrix(fresh_model.params["transition_matrix_file"])
