@@ -26,6 +26,8 @@ def generate_agents(
         Random number generator to use for this function
     output_file: str | os.PathLike
         Path to save outputs
+    save_output: bool
+        Whether to save the outputs
 
     Returns
     =======
@@ -78,6 +80,8 @@ def generate_schedule(schedule_id: int, rng: np.random.Generator) -> pl.DataFram
     ==========
     schedule_id: int
         A number indicating the baseline schedule the agent adheres to
+    rng: np.random.Generator
+        The random number generator
 
     Returns
     pl.DataFrame
@@ -141,8 +145,10 @@ def generate_schedules(
     ==========
     num_schedules: int
         Number of different schedules to produce
-    output_file
+    output_file: str
         File location to save.
+    rng: np.random.Generator
+        The random number generator
     """
     dfs = pl.concat([generate_schedule(i, rng) for i in range(num_schedules)])
     dfs.write_csv(output_file)
