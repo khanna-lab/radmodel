@@ -437,17 +437,43 @@ def create_duration_matrix(params: dict[str, float]):
     return durations
 
 
-def create_trans_matrix(transition_matrix: str):
-    return pl.read_json(transition_matrix).fill_null(0)
+def create_trans_matrix(transition_matrix_file: str) -> pl.DataFrame:
+    """Reads in a transition matrix file.
+
+    Parameters
+    ==========
+    transition_matrix_file: str
+        .yaml file containing transition matrix information
+
+    Returns
+    =======
+    pl.Dataframe
+        Dataframe containing disease state transition probabilities
+    """
+    return pl.read_json(transition_matrix_file).fill_null(0)
 
 
 def transition(current_agent_data: pl.DataFrame, matrix: pl.DataFrame):
+    """Reads in a transition matrix file.
+
+    Parameters
+    ==========
+    current_agent_data: pl.DataFrame
+        Dataframe containing agent data at t=t
+    transition_matrix: pl.DataFrame
+        The matrix defining disease state transition probabilities
+
+    Returns
+    =======
+    pl.Dataframe
+        New agent data
+    """
     cols = matrix.columns
     cols.remove("state")
-    agent_data = current_agent_data.join(matrix, on="state")
+    current_agent_data = current_agent_data.join(matrix, on="state")
     matrix = matrix.with_columns(
         pl.concat_list(pl.exclude("state"))
         .map_elements(lambda x: np.random.choice(cols, p=x), return_dtype=pl.String)
         .alias("random")
     )
-    return agent_data.join(matrix, on=pl.col("state")).group_by()
+    return current_agent_data.join(matrix, on=pl.col("state")).group_by()
