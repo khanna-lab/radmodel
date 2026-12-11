@@ -92,4 +92,4 @@ def test_transition(fresh_model):
     susceptible_agents = fresh_model.current_agent_data.filter(
         pl.col("state") == "susceptible"
     )
-    trans_matrix = create_trans_matrix()
+    trans_matrix = create_trans_matrix(fresh_model.params["transition_matrix_file"])
