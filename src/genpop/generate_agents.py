@@ -1,5 +1,4 @@
 import os
-import random
 
 import numpy as np
 import polars as pl
@@ -11,6 +10,7 @@ from radmodel.layout import Layout
 def generate_agents(
     num_persons: int,
     places_file: str | os.PathLike,
+    rng: np.random.Generator,
     output_file: str | None = None,
     save_output: bool = True,
 ) -> pl.DataFrame:
@@ -22,8 +22,12 @@ def generate_agents(
         number of agents to generate
     places_file: str | os.PathLike
         Path to a .csv file containing places
+    rng: np.random.Generator
+        Random number generator to use for this function
     output_file: str | os.PathLike
         Path to save outputs
+    save_output: bool
+        Whether to save the outputs
 
     Returns
     =======
@@ -39,9 +43,9 @@ def generate_agents(
 
     # generate activities for each agent
     place_types = [item.place_id for item in layout.shared_places.values()]
-    morning = random.choices(place_types, k=num_persons)
-    afternoon = random.choices(place_types, k=num_persons)
-    evening = random.choices(place_types, k=num_persons)
+    morning = rng.choice(place_types, size=num_persons)
+    afternoon = rng.choice(place_types, size=num_persons)
+    evening = rng.choice(place_types, size=num_persons)
 
     # create base dataframe
     agents_df = pl.DataFrame(
@@ -69,19 +73,22 @@ def generate_agents(
     return agents_df
 
 
-def generate_schedule(schedule_id: int) -> pl.DataFrame:
+def generate_schedule(schedule_id: int, rng: np.random.Generator) -> pl.DataFrame:
     """Generates a schedule for an agent.
 
     Parameters
     ==========
     schedule_id: int
         A number indicating the baseline schedule the agent adheres to
+    rng: np.random.Generator
+        The random number generator
 
     Returns
     pl.DataFrame
         Schedule information
     """
     ticks_per_hour = 60 // TICK_DURATION
+
     acts = {
         "schedule_id": schedule_id,
         "start": [0, 19 * ticks_per_hour],
@@ -90,9 +97,9 @@ def generate_schedule(schedule_id: int) -> pl.DataFrame:
     }
 
     # Define schedule mealtimes
-    breakfast = random.choice([6, 7])
-    lunch = random.choice([11, 12, 13])
-    dinner = random.choice([17, 18])
+    breakfast = rng.choice([6, 7])
+    lunch = rng.choice([11, 12, 13])
+    dinner = rng.choice([17, 18])
 
     acts["start"] += [
         breakfast * ticks_per_hour,
@@ -108,7 +115,7 @@ def generate_schedule(schedule_id: int) -> pl.DataFrame:
     for a in range(lunch + 1, dinner):
         acts["start"].append(a * ticks_per_hour)
         acts["place_type"].append(
-            random.choice(["outdoor", "afternoon_act", "afternoon_act"])
+            rng.choice(["outdoor", "afternoon_act", "afternoon_act"])
         )
 
     acts_df = pl.DataFrame(acts)
@@ -129,16 +136,20 @@ def generate_schedule(schedule_id: int) -> pl.DataFrame:
     return acts_df
 
 
-def generate_schedules(num_schedules: int, output_file: str) -> pl.DataFrame:
+def generate_schedules(
+    num_schedules: int, output_file: str, rng: np.random.Generator
+) -> pl.DataFrame:
     """Generates all baseline schedules.
 
     Parameters
     ==========
     num_schedules: int
         Number of different schedules to produce
-    output_file
+    output_file: str
         File location to save.
+    rng: np.random.Generator
+        The random number generator
     """
-    dfs = pl.concat([generate_schedule(i) for i in range(num_schedules)])
+    dfs = pl.concat([generate_schedule(i, rng) for i in range(num_schedules)])
     dfs.write_csv(output_file)
     return dfs

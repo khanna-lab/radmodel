@@ -1,6 +1,6 @@
 import os
-import random
 
+import numpy as np
 import pytest
 from mpi4py import MPI
 from pandas import read_csv
@@ -41,12 +41,10 @@ def params_no_overflow():
 
 
 @pytest.fixture(scope="session")
-def agents(tmp_path_factory):
-    # set seed for reproducibility
-    random.seed(1)
+def agents(tmp_path_factory, rng):
     d = tmp_path_factory.mktemp("agents")
     return generate_agents.generate_agents(
-        100, "./tests/test_params", os.path.join(str(d), "residents.csv")
+        100, "./tests/test_params", rng, os.path.join(str(d), "residents.csv")
     )
 
 
@@ -64,7 +62,7 @@ def model_params(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def fresh_model(model_params, fresh_layout):
+def fresh_model(model_params, fresh_layout, rng):
     schedule = create_schedules(model_params["schedule_file"])
     return Model(
         comm=MPI.COMM_WORLD,
@@ -74,6 +72,21 @@ def fresh_model(model_params, fresh_layout):
         stoe=model_params["stoe"],
         trans_matrix=create_trans_matrix(model_params["transition_matrix"]),
         duration_matrix=create_duration_matrix(model_params),
-        seed=model_params["random_seed"],
+        rng=rng,
         params=model_params,
     )
+
+
+@pytest.fixture(scope="session")
+def residents():
+    return create_residents("./tests/test_params/residents.csv")
+
+
+@pytest.fixture(scope="session")
+def places_obj(fresh_layout):
+    return Places(fresh_layout.place_data)
+
+
+@pytest.fixture(scope="session")
+def rng():
+    return np.random.default_rng(0)
