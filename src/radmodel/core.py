@@ -171,7 +171,7 @@ class Model:
                 ["susceptible"] * (self.agent_data.shape[0] - n_exposed)
                 + ["exposed"] * n_exposed
             ),
-        )
+        ).with_columns(state=pl.col("state").cast(STATE_ENUM))
 
         max_int = np.iinfo(np.uint32).max
         self.current_agent_data = self.current_agent_data.with_columns(
@@ -446,8 +446,9 @@ def create_trans_matrix(transition_matrix_file: os.PathLike) -> pl.DataFrame:
     """
     # Note: type ignored because the type hinting for polars read_json needs updating
     return pl.read_json(
-        transition_matrix_file, schema_overrides={"state": STATE_ENUM}
-    ).fill_null(0)  # type: ignore
+        transition_matrix_file,
+        schema_overrides={"state": STATE_ENUM},  # type: ignore
+    ).fill_null(0)
 
 
 def transition(
@@ -478,4 +479,4 @@ def transition(
         .alias("random")
     )
 
-    # return current_agent_data.join(matrix, on=pl.col("state")).group_by()
+    return current_agent_data.join(transition_matrix, on=pl.col("state"))
