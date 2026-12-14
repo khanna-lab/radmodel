@@ -224,9 +224,7 @@ class Model:
             agent_data.drop("current_place")
             .unpivot(
                 on=["evening_act", "cell", "cafeteria", "morning_act", "afternoon_act"],
-                index=~pl.selectors.by_name(
-                    ["evening_act", "cafeteria", "morning_act", "afternoon_act"]
-                ),
+                index=["current_place_type", "agent_id"],
                 value_name="current_place",
             )
             .filter(pl.col("current_place_type") == pl.col("variable"))
