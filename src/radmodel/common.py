@@ -1,4 +1,5 @@
 import numpy as np
+import polars as pl
 
 TICK_DURATION = 15
 TICKS_PER_DAY = int(24 * (60 / TICK_DURATION))
@@ -22,3 +23,16 @@ STATE_MAP = {
     "H": HOSPITALIZED,
     "D": DEAD,
 }
+
+STATE_ENUM = pl.Enum(
+    [
+        "susceptible",
+        "exposed",
+        "presymptomatic",
+        "infected_asymp",
+        "infected_symp",
+        "recovered",
+        "hospitalized",
+        "dead",
+    ]
+)

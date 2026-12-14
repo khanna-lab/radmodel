@@ -1,3 +1,4 @@
+import os
 from dataclasses import dataclass
 from typing import Any
 
@@ -14,6 +15,7 @@ from .common import (
     INFECTED_SYMP,
     PRESYMPTOMATIC,
     RECOVERED,
+    STATE_ENUM,
     STATE_MAP,
     SUSCEPTIBLE,
     TICKS_PER_DAY,
@@ -91,7 +93,7 @@ class Model:
         agent_data: pl.DataFrame,
         place_data: Places,
         stoe: float,
-        trans_matrix: pl.DataFrame,
+        trans_matrix_file: os.PathLike,
         duration_matrix: np.ndarray,
         rng: np.random.Generator,
         params: dict[str, Any],
@@ -125,7 +127,7 @@ class Model:
         self.place_data = place_data
 
         self.stoe: np.float32 = np.float32(stoe)
-        self.trans_matrix: pl.DataFrame = trans_matrix
+        self.trans_matrix: pl.DataFrame = create_trans_matrix(trans_matrix_file)
         self.duration_matrix: np.ndarray = duration_matrix
         self.params = params
         self.comm = comm
@@ -429,7 +431,7 @@ def create_duration_matrix(params: dict[str, float]):
     return durations
 
 
-def create_trans_matrix(transition_matrix_file: str) -> pl.DataFrame:
+def create_trans_matrix(transition_matrix_file: os.PathLike) -> pl.DataFrame:
     """Reads in a transition matrix file.
 
     Parameters
@@ -442,10 +444,15 @@ def create_trans_matrix(transition_matrix_file: str) -> pl.DataFrame:
     pl.Dataframe
         Dataframe containing disease state transition probabilities
     """
-    return pl.read_json(transition_matrix_file).fill_null(0)
+    # Note: type ignored because the type hinting for polars read_json needs updating
+    return pl.read_json(
+        transition_matrix_file, schema_overrides={"state": STATE_ENUM}
+    ).fill_null(0)  # type: ignore
 
 
-def transition(current_agent_data: pl.DataFrame, matrix: pl.DataFrame):
+def transition(
+    current_agent_data: pl.DataFrame, transition_matrix: pl.DataFrame
+) -> pl.DataFrame:
     """Reads in a transition matrix file.
 
     Parameters
@@ -460,12 +467,15 @@ def transition(current_agent_data: pl.DataFrame, matrix: pl.DataFrame):
     pl.Dataframe
         New agent data
     """
-    cols = matrix.columns
+    cols = transition_matrix.columns
     cols.remove("state")
-    current_agent_data = current_agent_data.join(matrix, on="state")
-    matrix = matrix.with_columns(
+    # Combine the probability matrix with the current agents
+    current_agent_data = current_agent_data.join(transition_matrix, on="state")
+    # Use probabilities to determine new state
+    transition_matrix = transition_matrix.with_columns(
         pl.concat_list(pl.exclude("state"))
         .map_elements(lambda x: np.random.choice(cols, p=x), return_dtype=pl.String)
         .alias("random")
     )
-    return current_agent_data.join(matrix, on=pl.col("state")).group_by()
+
+    # return current_agent_data.join(matrix, on=pl.col("state")).group_by()
