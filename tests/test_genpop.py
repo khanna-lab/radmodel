@@ -70,7 +70,6 @@ def test_shared_places_per_type(fresh_layout, params_no_overflow):
 
 
 def test_subplace_module(fresh_layout):
-    # assert False, fresh_layout.shared_places
     for p in fresh_layout.shared_places.values():
         if p.place_type in ("dayroom", "shower"):
             assert p.module_id != 2010

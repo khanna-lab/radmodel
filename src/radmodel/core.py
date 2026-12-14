@@ -147,10 +147,9 @@ class Model:
         """
         # filter the schedule to current t, then join the unpivoted table
         # join schedule to correct agents
-        self.agent_data = agent_data
         self.current_agent_data = agent_data.join(
             self.schedule_data.filter(pl.col("t") == 0), on="schedule_id"
-        )
+        ).drop(["start", "end"])
 
     def _init_exposed(self, n_exposed: int):
         """Initiates exposed agents.
@@ -166,7 +165,7 @@ class Model:
         # randomly select agent states
         self.current_agent_data = self.current_agent_data.with_columns(
             state=self.rng.permutation(
-                ["susceptible"] * (self.agent_data.shape[0] - n_exposed)
+                ["susceptible"] * (self.current_agent_data.shape[0] - n_exposed)
                 + ["exposed"] * n_exposed
             ),
         )
@@ -213,7 +212,7 @@ class Model:
         tick: int
             The current tick in the simulation.
         """
-        agent_data = self.agent_data.join(
+        agent_data = self.current_agent_data.join(
             self.schedule_data.filter(pl.col("t") == tick % TICKS_PER_DAY).with_columns(
                 current_place_type=pl.col("place_type")
             ),
@@ -221,18 +220,20 @@ class Model:
         )
 
         # get agent location at current time
-        self.current_agent_data = (
+        current_agent_place = (
             agent_data.drop("current_place")
             .unpivot(
                 on=["evening_act", "cell", "cafeteria", "morning_act", "afternoon_act"],
-                index=~pl.selectors.by_name(
-                    ["evening_act", "cell", "cafeteria", "morning_act", "afternoon_act"]
-                ),
+                index=["current_place_type", "agent_id"],
                 value_name="current_place",
             )
             .filter(pl.col("current_place_type") == pl.col("variable"))
             .drop("variable")
         )
+        self.current_agent_data = self.current_agent_data.drop("current_place").join(
+            current_agent_place.select(["agent_id", "current_place"]), on="agent_id"
+        )
+
         # get total and infected counts for each state and place
         self.place_data.update_counts(self.current_agent_data)
         self.place_data.update_infected_counts(self.current_agent_data)

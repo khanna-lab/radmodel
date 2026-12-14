@@ -34,8 +34,8 @@ def test_init_model(model_params, residents, places_obj):
             params=model_params,
         )
 
-    assert fresh_model.agent_data.shape == (100, 11)
-    assert fresh_model.agent_data.columns == [
+    assert fresh_model.current_agent_data.shape[0] == 100
+    assert fresh_model.current_agent_data.columns == [
         "module_id",
         "schedule_id",
         "cafeteria",
@@ -47,6 +47,9 @@ def test_init_model(model_params, residents, places_obj):
         "state",
         "next_transition",
         "current_place",
+        "place_type",
+        "risk",
+        "t",
     ]
     assert sorted(fresh_model.current_agent_data.columns) == sorted(
         [
@@ -61,8 +64,6 @@ def test_init_model(model_params, residents, places_obj):
             "state",
             "next_transition",
             "current_place",
-            "start",
-            "end",
             "place_type",
             "risk",
             "t",
@@ -85,7 +86,9 @@ def test_init_model(model_params, residents, places_obj):
 def test_select_next_place_cell(fresh_model):
     # All agents in cell at t=0
     fresh_model.select_next_place(0)
-    joined = fresh_model.current_agent_data.join(fresh_model.agent_data, on="agent_id")
+    joined = fresh_model.current_agent_data.join(
+        fresh_model.current_agent_data, on="agent_id"
+    )
     assert_frame_equal(
         joined,
         joined.filter(pl.col("cell") == pl.col("current_place")),
@@ -94,7 +97,9 @@ def test_select_next_place_cell(fresh_model):
 
 def test_select_next_place_cafeteria(fresh_model):
     fresh_model.select_next_place(24)
-    joined = fresh_model.current_agent_data.join(fresh_model.agent_data, on="agent_id")
+    joined = fresh_model.current_agent_data.join(
+        fresh_model.current_agent_data, on="agent_id"
+    )
     assert_frame_equal(
         joined,
         joined.filter(pl.col("cafeteria") == pl.col("current_place")),
@@ -104,7 +109,9 @@ def test_select_next_place_cafeteria(fresh_model):
 def test_select_next_place_morning(fresh_model):
     # agent morning activities
     fresh_model.select_next_place(28)
-    joined = fresh_model.current_agent_data.join(fresh_model.agent_data, on="agent_id")
+    joined = fresh_model.current_agent_data.join(
+        fresh_model.current_agent_data, on="agent_id"
+    )
     assert_frame_equal(
         joined,
         joined.filter(pl.col("morning_act") == pl.col("current_place")),
