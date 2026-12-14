@@ -5,7 +5,7 @@ import polars as pl
 from mpi4py import MPI
 from polars.testing import assert_frame_equal, assert_series_equal
 
-from radmodel.core import Model, create_duration_matrix, create_trans_matrix
+from radmodel.core import Model, create_duration_matrix, create_trans_matrix, transition
 from radmodel.population import create_schedules
 
 
@@ -28,7 +28,7 @@ def test_init_model(model_params, residents, places_obj):
             agent_data=residents,
             place_data=places_obj,
             stoe=model_params["stoe"],
-            trans_matrix=create_trans_matrix(model_params["transition_matrix"]),
+            trans_matrix_file=model_params["transition_matrix_file"],
             duration_matrix=create_duration_matrix(model_params),
             rng=rng,
             params=model_params,
@@ -119,8 +119,9 @@ def test_select_next_place_morning(fresh_model):
 
 def test_transition(fresh_model):
     exposed_agents = fresh_model.current_agent_data.filter(pl.col("state") == "exposed")
-    exposed_agents = fresh_model.current_agent_data.filter(pl.col("state") == "exposed")
-    susceptible_agents = fresh_model.current_agent_data.filter(
-        pl.col("state") == "susceptible"
-    )
     trans_matrix = create_trans_matrix(fresh_model.params["transition_matrix_file"])
+    transition(fresh_model.current_agent_data, trans_matrix)
+    # exposed_agents = fresh_model.current_agent_data.filter(pl.col("state") == "exposed")
+    # susceptible_agents = fresh_model.current_agent_data.filter(
+    #     pl.col("state") == "susceptible"
+    # )

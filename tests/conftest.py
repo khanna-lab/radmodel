@@ -70,7 +70,7 @@ def fresh_model(model_params, fresh_layout, rng):
         agent_data=create_residents("./tests/test_params/residents.csv"),
         place_data=Places(fresh_layout.place_data),
         stoe=model_params["stoe"],
-        trans_matrix=create_trans_matrix(model_params["transition_matrix_file"]),
+        trans_matrix_file=model_params["transition_matrix_file"],
         duration_matrix=create_duration_matrix(model_params),
         rng=rng,
         params=model_params,
