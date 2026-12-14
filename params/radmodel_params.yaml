@@ -6,7 +6,7 @@ init_exposed: 0
 schedule_file: $this/../data/ng_schedules.csv
 places_file: $this/../data/ng_places.csv
 residents_file: $this/../data/ng_residents.csv
-transition_matrix_file: ./tests/test_params/transition_matrix.json
+transition_matrix_file: $this/params/transition_matrix.json
 
 output_dir: "$HOME/scratch/radmodel/$JOBNAME/output"
 counts_log_file: $outdir/counts.csv

@@ -446,8 +446,8 @@ def create_trans_matrix(transition_matrix_file: os.PathLike) -> pl.DataFrame:
     """
     # Note: type ignored because the type hinting for polars read_json needs updating
     return pl.read_json(
-        transition_matrix_file,
-        schema_overrides={"state": STATE_ENUM},  # type: ignore
+        transition_matrix_file,  # type: ignore
+        schema_overrides={"state": STATE_ENUM},
     ).fill_null(0)
 
 

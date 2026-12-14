@@ -1,39 +1,10 @@
-from unittest.mock import patch
-
-import numpy as np
 import polars as pl
-from mpi4py import MPI
 from polars.testing import assert_frame_equal, assert_series_equal
 
-from radmodel.core import Model, create_duration_matrix, create_trans_matrix, transition
-from radmodel.population import create_schedules
+from radmodel.core import create_trans_matrix, transition
 
 
-def test_init_model(model_params, residents, places_obj):
-    schedule = create_schedules(model_params["schedule_file"])
-    with patch("numpy.random.default_rng") as mock_default_rng:
-        mock_results = np.array(
-            ["exposed"] * model_params["init_exposed"]
-            + ["susceptible"] * (len(residents) - model_params["init_exposed"])
-        )
-        mock_rng = mock_default_rng.return_value
-        mock_rng.permutation.return_value = mock_results
-        mock_rng.gamma.return_value = list(
-            range(10000)
-        )  # want unique values for each rng.gamma call
-        rng = np.random.default_rng()
-        fresh_model = Model(
-            comm=MPI.COMM_WORLD,
-            schedule_data=schedule,
-            agent_data=residents,
-            place_data=places_obj,
-            stoe=model_params["stoe"],
-            trans_matrix_file=model_params["transition_matrix_file"],
-            duration_matrix=create_duration_matrix(model_params),
-            rng=rng,
-            params=model_params,
-        )
-
+def test_init_model(model_params, fresh_model, mock_results, residents, places_obj):
     assert fresh_model.agent_data.shape == (100, 11)
     assert fresh_model.agent_data.columns == [
         "module_id",
@@ -117,30 +88,7 @@ def test_select_next_place_morning(fresh_model):
     )
 
 
-def test_transition(model_params, residents, places_obj):
-    schedule = create_schedules(model_params["schedule_file"])
-    with patch("numpy.random.default_rng") as mock_default_rng:
-        mock_results = np.array(
-            ["exposed"] * model_params["init_exposed"]
-            + ["susceptible"] * (len(residents) - model_params["init_exposed"])
-        )
-        mock_rng = mock_default_rng.return_value
-        mock_rng.permutation.return_value = mock_results
-        mock_rng.gamma.return_value = list(
-            range(10000)
-        )  # want unique values for each rng.gamma call
-        rng = np.random.default_rng()
-        fresh_model = Model(
-            comm=MPI.COMM_WORLD,
-            schedule_data=schedule,
-            agent_data=residents,
-            place_data=places_obj,
-            stoe=model_params["stoe"],
-            trans_matrix_file=model_params["transition_matrix_file"],
-            duration_matrix=create_duration_matrix(model_params),
-            rng=rng,
-            params=model_params,
-        )
+def test_transition(fresh_model, residents, places_obj):
 
     trans_matrix = create_trans_matrix(fresh_model.params["transition_matrix_file"])
     transition(fresh_model.current_agent_data, trans_matrix)
