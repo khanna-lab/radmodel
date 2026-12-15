@@ -249,15 +249,17 @@ class Model:
         ).join(self.trans_matrix, on="state", how="left")
 
         # Use probabilities to determine new state
+        # this concatenates the probability columns into a single list-type column and makes a choice for each line
         transition_matrix = agent_data_with_prob.with_columns(
             pl.concat_list(pl.exclude(["agent_id", "state"]))
             .map_elements(lambda x: np.random.choice(cols, p=x), return_dtype=pl.String)
             .alias("random")
         ).select(["agent_id", "random"])
 
+        # join the current agent data with the newly selected updated states
         self.current_agent_data = (
             self.current_agent_data.join(transition_matrix, on=pl.col("agent_id"))
-            .with_columns(pl.col("random").alias("state"))
+            .with_columns(pl.col("random").alias("state").cast(STATE_ENUM))
             .drop("random")
         )
 
