@@ -179,7 +179,7 @@ class Model:
             .then(
                 pl.lit(
                     (
-                        np.random.gamma(k, scale, len(self.current_agent_data))
+                        self.rng.gamma(k, scale, len(self.current_agent_data))
                         * TICKS_PER_DAY
                     ).astype(int)
                 )
