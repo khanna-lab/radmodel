@@ -70,7 +70,7 @@ def mock_results(model_params, residents):
     )
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture()
 def fresh_model(model_params, places_obj, residents, mock_results, rng):
     schedule = create_schedules(model_params["schedule_file"])
     with patch("numpy.random.default_rng") as mock_default_rng:
