@@ -239,6 +239,39 @@ class Model:
         self.place_data.update_counts(self.current_agent_data)
         self.place_data.update_infected_counts(self.current_agent_data)
 
+    def transition(self) -> pl.DataFrame:
+        """Reads in a transition matrix file.
+
+        Parameters
+        ==========
+        current_agent_data: pl.DataFrame
+            Dataframe containing agent data at t=t
+        transition_matrix: pl.DataFrame
+            The matrix defining disease state transition probabilities
+
+        Returns
+        =======
+        pl.Dataframe
+            New agent data
+        """
+        cols = self.trans_matrix.columns
+        cols.remove("state")
+        # Combine the probability matrix with the current agents
+        agent_data_with_prob = self.current_agent_data.select(
+            ["agent_id", "state"]
+        ).join(self.trans_matrix, on="state", how="left")
+        # Use probabilities to determine new state
+        transition_matrix = agent_data_with_prob.with_columns(
+            pl.concat_list(pl.exclude(["agent_id", "state"]))
+            .map_elements(lambda x: np.random.choice(cols, p=x), return_dtype=pl.String)
+            .alias("random")
+        ).select(["agent_id", "random"])
+        assert False, transition_matrix
+
+        self.current_agent_data = self.current_agent_data.join(
+            transition_matrix, on=pl.col("state")
+        )
+
     def update_disease_state(self, tick: int) -> None:
         # TODO this needs to be updated to calculate based on a df + the place counts e.g.
         # for location:
@@ -449,34 +482,3 @@ def create_trans_matrix(transition_matrix_file: os.PathLike) -> pl.DataFrame:
         transition_matrix_file,  # type: ignore
         schema_overrides={"state": STATE_ENUM},
     ).fill_null(0)
-
-
-def transition(
-    current_agent_data: pl.DataFrame, transition_matrix: pl.DataFrame
-) -> pl.DataFrame:
-    """Reads in a transition matrix file.
-
-    Parameters
-    ==========
-    current_agent_data: pl.DataFrame
-        Dataframe containing agent data at t=t
-    transition_matrix: pl.DataFrame
-        The matrix defining disease state transition probabilities
-
-    Returns
-    =======
-    pl.Dataframe
-        New agent data
-    """
-    cols = transition_matrix.columns
-    cols.remove("state")
-    # Combine the probability matrix with the current agents
-    current_agent_data = current_agent_data.join(transition_matrix, on="state")
-    # Use probabilities to determine new state
-    transition_matrix = transition_matrix.with_columns(
-        pl.concat_list(pl.exclude("state"))
-        .map_elements(lambda x: np.random.choice(cols, p=x), return_dtype=pl.String)
-        .alias("random")
-    )
-
-    return current_agent_data.join(transition_matrix, on=pl.col("state"))
