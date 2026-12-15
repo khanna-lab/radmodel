@@ -239,37 +239,26 @@ class Model:
         self.place_data.update_counts(self.current_agent_data)
         self.place_data.update_infected_counts(self.current_agent_data)
 
-    def transition(self) -> pl.DataFrame:
-        """Reads in a transition matrix file.
-
-        Parameters
-        ==========
-        current_agent_data: pl.DataFrame
-            Dataframe containing agent data at t=t
-        transition_matrix: pl.DataFrame
-            The matrix defining disease state transition probabilities
-
-        Returns
-        =======
-        pl.Dataframe
-            New agent data
-        """
+    def transition(self):
+        """Transitions agents"""
         cols = self.trans_matrix.columns
         cols.remove("state")
         # Combine the probability matrix with the current agents
         agent_data_with_prob = self.current_agent_data.select(
             ["agent_id", "state"]
         ).join(self.trans_matrix, on="state", how="left")
+
         # Use probabilities to determine new state
         transition_matrix = agent_data_with_prob.with_columns(
             pl.concat_list(pl.exclude(["agent_id", "state"]))
             .map_elements(lambda x: np.random.choice(cols, p=x), return_dtype=pl.String)
             .alias("random")
         ).select(["agent_id", "random"])
-        assert False, transition_matrix
 
-        self.current_agent_data = self.current_agent_data.join(
-            transition_matrix, on=pl.col("state")
+        self.current_agent_data = (
+            self.current_agent_data.join(transition_matrix, on=pl.col("agent_id"))
+            .with_columns(pl.col("random").alias("state"))
+            .drop("random")
         )
 
     def update_disease_state(self, tick: int) -> None:

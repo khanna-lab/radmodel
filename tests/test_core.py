@@ -86,6 +86,19 @@ def test_select_next_place_morning(fresh_model):
     )
 
 
-def test_transition(fresh_model, residents, places_obj):
+def test_transition(fresh_model):
+    agents = fresh_model.current_agent_data
     fresh_model.transition()
-    assert False, fresh_model.current_agent_data["state"]
+    agents = fresh_model.current_agent_data.join(agents, on="agent_id")
+    # test susceptibles stay susceptible
+    assert (
+        agents.filter(pl.col("state") == "susceptible")
+        .with_columns(
+            pl.when(pl.col("state_right") == "susceptible")
+            .then(True)
+            .otherwise(False)
+            .alias("truth")
+        )
+        .select(pl.col("truth").all())
+        .item()
+    )
