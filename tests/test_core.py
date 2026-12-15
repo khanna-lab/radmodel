@@ -87,8 +87,9 @@ def test_select_next_place_morning(fresh_model):
 
 
 def test_transition(fresh_model):
+    fresh_model.current_agent_data.with_columns(next_transition=0)
     agents = fresh_model.current_agent_data
-    fresh_model.transition()
+    fresh_model.transition(0)
     agents = fresh_model.current_agent_data.join(agents, on="agent_id")
     # test susceptibles stay susceptible
     assert (
@@ -116,3 +117,35 @@ def test_transition(fresh_model):
         .select(pl.col("truth").all())
         .item()
     )
+
+def test_transition_wrong_timestep(fresh_model):
+    fresh_model.current_agent_data.with_columns(next_transition=0)
+    agents = fresh_model.current_agent_data
+    fresh_model.transition(1)
+    agents = fresh_model.current_agent_data.join(agents, on="agent_id")
+    # test susceptibles stay susceptible
+    assert (
+        agents.filter(pl.col("state_right") == "susceptible")
+        .with_columns(
+            pl.when(pl.col("state") == "susceptible")
+            .then(True)
+            .otherwise(False)
+            .alias("truth")
+        )
+        .select(pl.col("truth").all())
+        .item()
+    ), (
+        "Some susceptible agents have incorrect assignment after transmission. Should all be susceptible"
+    )
+
+    assert (
+        agents.filter(pl.col("state_right") == "exposed")
+        .with_columns(
+            pl.when(pl.col("state") == "exposed")
+            .then(True)
+            .otherwise(False)
+            .alias("truth")
+        ).select(pl.col("truth").all()).item()
+    ), "Agent state should not update if transition time does not match current tick"
+
+
