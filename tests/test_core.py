@@ -92,9 +92,23 @@ def test_transition(fresh_model):
     agents = fresh_model.current_agent_data.join(agents, on="agent_id")
     # test susceptibles stay susceptible
     assert (
-        agents.filter(pl.col("state") == "susceptible")
+        agents.filter(pl.col("state_right") == "susceptible")
         .with_columns(
-            pl.when(pl.col("state_right") == "susceptible")
+            pl.when(pl.col("state") == "susceptible")
+            .then(True)
+            .otherwise(False)
+            .alias("truth")
+        )
+        .select(pl.col("truth").all())
+        .item()
+    ), (
+        "Some susceptible agents have incorrect assignment after transmission. Should all be susceptible"
+    )
+
+    assert (
+        agents.filter(pl.col("state_right") == "exposed")
+        .with_columns(
+            pl.when(pl.col("state").is_in(["presymptomatic", "infected_asymp"]))
             .then(True)
             .otherwise(False)
             .alias("truth")
