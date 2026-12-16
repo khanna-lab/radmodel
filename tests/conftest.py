@@ -71,13 +71,30 @@ def mock_results(model_params, residents):
 
 
 @pytest.fixture()
+def fresh_model_no_mock(model_params, places_obj, residents, mock_results, rng):
+    schedule = create_schedules(model_params["schedule_file"])
+    rng = np.random.default_rng()
+    return Model(
+        comm=MPI.COMM_WORLD,
+        schedule_data=schedule,
+        agent_data=residents,
+        place_data=places_obj,
+        stoe=model_params["stoe"],
+        trans_matrix_file=model_params["transition_matrix_file"],
+        duration_matrix=create_duration_matrix(model_params),
+        rng=rng,
+        params=model_params,
+    )
+
+
+@pytest.fixture()
 def fresh_model(model_params, places_obj, residents, mock_results, rng):
     schedule = create_schedules(model_params["schedule_file"])
     with patch("numpy.random.default_rng") as mock_default_rng:
         mock_rng = mock_default_rng.return_value
         mock_rng.permutation.return_value = mock_results
-        mock_rng.gamma.return_value = list(
-            range(10000)
+        mock_rng.gamma.return_value = np.array(
+            [i / 10 for i in range(100)]
         )  # want unique values for each rng.gamma call
         rng = np.random.default_rng()
         return Model(
