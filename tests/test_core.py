@@ -1,39 +1,8 @@
-from unittest.mock import patch
-
-import numpy as np
 import polars as pl
-from mpi4py import MPI
 from polars.testing import assert_frame_equal, assert_series_equal
 
-from radmodel.core import Model, create_duration_matrix, create_trans_matrix
-from radmodel.population import create_schedules
 
-
-def test_init_model(model_params, residents, places_obj):
-    schedule = create_schedules(model_params["schedule_file"])
-    with patch("numpy.random.default_rng") as mock_default_rng:
-        mock_results = np.array(
-            ["exposed"] * model_params["init_exposed"]
-            + ["susceptible"] * (len(residents) - model_params["init_exposed"])
-        )
-        mock_rng = mock_default_rng.return_value
-        mock_rng.permutation.return_value = mock_results
-        mock_rng.gamma.return_value = list(
-            range(10000)
-        )  # want unique values for each rng.gamma call
-        rng = np.random.default_rng()
-        fresh_model = Model(
-            comm=MPI.COMM_WORLD,
-            schedule_data=schedule,
-            agent_data=residents,
-            place_data=places_obj,
-            stoe=model_params["stoe"],
-            trans_matrix=create_trans_matrix(model_params["transition_matrix"]),
-            duration_matrix=create_duration_matrix(model_params),
-            rng=rng,
-            params=model_params,
-        )
-
+def test_init_model(model_params, fresh_model, mock_results, residents, places_obj):
     assert fresh_model.agent_data.shape == (100, 11)
     assert fresh_model.agent_data.columns == [
         "module_id",
@@ -115,3 +84,69 @@ def test_select_next_place_morning(fresh_model):
     assert len(joined.unique("current_place")) != len(joined), (
         "Morning activities should not be fully unique."
     )
+
+
+def test_transition(fresh_model_no_mock):
+    fresh_model_no_mock.current_agent_data.with_columns(next_transition=0)
+    agents = fresh_model_no_mock.current_agent_data
+    fresh_model_no_mock.transition(0)
+    agents = fresh_model_no_mock.current_agent_data.join(agents, on="agent_id")
+    # test susceptibles stay susceptible
+    assert (
+        agents.filter(pl.col("state_right") == "susceptible")
+        .with_columns(
+            pl.when(pl.col("state") == "susceptible")
+            .then(True)
+            .otherwise(False)
+            .alias("truth")
+        )
+        .select(pl.col("truth").all())
+        .item()
+    ), (
+        "Some susceptible agents have incorrect assignment after transmission. Should all be susceptible"
+    )
+
+    assert (
+        agents.filter(pl.col("state_right") == "exposed")
+        .with_columns(
+            pl.when(pl.col("state").is_in(["presymptomatic", "infected_asymp"]))
+            .then(True)
+            .otherwise(False)
+            .alias("truth")
+        )
+        .select(pl.col("truth").all())
+        .item()
+    )
+
+
+def test_transition_wrong_timestep(fresh_model):
+    fresh_model.current_agent_data.with_columns(next_transition=0)
+    agents = fresh_model.current_agent_data
+    fresh_model.transition(1)
+    agents = fresh_model.current_agent_data.join(agents, on="agent_id")
+    # test susceptibles stay susceptible
+    assert (
+        agents.filter(pl.col("state_right") == "susceptible")
+        .with_columns(
+            pl.when(pl.col("state") == "susceptible")
+            .then(True)
+            .otherwise(False)
+            .alias("truth")
+        )
+        .select(pl.col("truth").all())
+        .item()
+    ), (
+        "Some susceptible agents have incorrect assignment after transmission. Should all be susceptible"
+    )
+
+    assert (
+        agents.filter(pl.col("state_right") == "exposed")
+        .with_columns(
+            pl.when(pl.col("state") == "exposed")
+            .then(True)
+            .otherwise(False)
+            .alias("truth")
+        )
+        .select(pl.col("truth").all())
+        .item()
+    ), "Agent state should not update if transition time does not match current tick"

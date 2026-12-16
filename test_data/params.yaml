@@ -4,23 +4,6 @@ stop.at: 10
 stoe: 0.1
 init_exposed: 0
 
-transition_matrix:
-  E:
-    P: 0.8
-    I_A: 0.2
-  P:
-    I_S: 1.0
-  I_A:
-    R: 1.0
-  I_S:
-    R: 0.9
-    H: 0.1
-  H:
-    R: 0.95
-    D: 0.05
-  R:
-    S: 1.0
-
 exposed_duration_mean: 3.5
 exposed_duration_k: 6
 

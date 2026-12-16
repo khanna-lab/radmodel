@@ -1,6 +1,8 @@
 import numpy as np
 import polars as pl
 
+from .common import STATE_ENUM
+
 # P_ACTS_COUNT = 2
 # P_CAFS_COUNT = 2
 
@@ -145,20 +147,9 @@ def create_residents(
     """
     residents = pl.read_csv(fname)
     # TODO this might not be the best place for this—could want to use it elsewhere as well (transition matrix?)
-    state_enum = pl.Enum(
-        [
-            "susceptible",
-            "exposed",
-            "presymptomatic",
-            "infected_asymp",
-            "infected_symp",
-            "recovered",
-            "hospitalized",
-            "dead",
-        ]
-    )
+
     return residents.with_columns(
-        pl.lit("susceptible").cast(state_enum).alias("state"),
+        pl.lit("susceptible").cast(STATE_ENUM).alias("state"),
         pl.lit(np.iinfo(np.uint32).max).alias("next_transition"),
         pl.col("cell").alias("current_place"),
     )

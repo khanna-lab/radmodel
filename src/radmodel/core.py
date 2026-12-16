@@ -1,3 +1,4 @@
+import os
 from dataclasses import dataclass
 from typing import Any
 
@@ -14,6 +15,7 @@ from .common import (
     INFECTED_SYMP,
     PRESYMPTOMATIC,
     RECOVERED,
+    STATE_ENUM,
     STATE_MAP,
     SUSCEPTIBLE,
     TICKS_PER_DAY,
@@ -91,7 +93,7 @@ class Model:
         agent_data: pl.DataFrame,
         place_data: Places,
         stoe: float,
-        trans_matrix: np.ndarray,
+        trans_matrix_file: os.PathLike,
         duration_matrix: np.ndarray,
         rng: np.random.Generator,
         params: dict[str, Any],
@@ -111,8 +113,8 @@ class Model:
             This object contains place data and methods to update counts of agents.
         stoe : float
             The standard time of exposure.
-        trans_matrix : np.array
-            The transmission matrix.
+        trans_matrix : pl.DataFrame
+            The transition matrix.
         duration_matrix : np.array
             The duration matrix.
         rng : np.random.Generator
@@ -125,7 +127,7 @@ class Model:
         self.place_data = place_data
 
         self.stoe: np.float32 = np.float32(stoe)
-        self.trans_matrix: np.ndarray = trans_matrix.cumsum(axis=1)
+        self.trans_matrix: pl.DataFrame = create_trans_matrix(trans_matrix_file)
         self.duration_matrix: np.ndarray = duration_matrix
         self.params = params
         self.comm = comm
@@ -169,7 +171,7 @@ class Model:
                 ["susceptible"] * (self.agent_data.shape[0] - n_exposed)
                 + ["exposed"] * n_exposed
             ),
-        )
+        ).with_columns(state=pl.col("state").cast(STATE_ENUM))
 
         max_int = np.iinfo(np.uint32).max
         self.current_agent_data = self.current_agent_data.with_columns(
@@ -177,7 +179,7 @@ class Model:
             .then(
                 pl.lit(
                     (
-                        np.random.gamma(k, scale, len(self.current_agent_data))
+                        self.rng.gamma(k, scale, len(self.current_agent_data))
                         * TICKS_PER_DAY
                     ).astype(int)
                 )
@@ -236,6 +238,49 @@ class Model:
         # get total and infected counts for each state and place
         self.place_data.update_counts(self.current_agent_data)
         self.place_data.update_infected_counts(self.current_agent_data)
+
+    def transition(self, tick: int):
+        """Transitions agents
+
+        Parameters
+        ==========
+        tick: int
+        The current tick in the simulation.
+
+        """
+
+        cols = self.trans_matrix.columns
+        cols.remove("state")
+        # Combine the probability matrix with the current agents
+        agent_data_with_prob = self.current_agent_data.select(
+            ["agent_id", "state", "next_transition"]
+        ).join(self.trans_matrix, on="state", how="left")
+
+        # Use probabilities to determine new state
+        # this concatenates the probability columns into a single list-type column and makes a choice for each line
+        transition_matrix = (
+            agent_data_with_prob.filter(pl.col("next_transition") == tick)
+            .with_columns(
+                pl.concat_list(pl.exclude(["agent_id", "state"]))
+                .map_elements(
+                    lambda x: self.rng.choice(cols, p=x), return_dtype=pl.String
+                )
+                .alias("random")
+            )
+            .select(["agent_id", "random"])
+        )
+
+        # join the current agent data with the newly selected updated states
+        self.current_agent_data = (
+            self.current_agent_data.join(transition_matrix, on=pl.col("agent_id"))
+            .with_columns(pl.col("state").alias("previous_state"))
+            .with_columns(
+                pl.col("random")
+                .fill_null(pl.col("previous_state"))
+                .alias("state")
+                .cast(STATE_ENUM)
+            )
+        )
 
     def update_disease_state(self, tick: int) -> None:
         # TODO this needs to be updated to calculate based on a df + the place counts e.g.
@@ -429,13 +474,21 @@ def create_duration_matrix(params: dict[str, float]):
     return durations
 
 
-def create_trans_matrix(transition_matrix: dict[str, dict[str, float]]):
-    n_states = len(STATE_MAP)
-    trans_matrix = np.zeros((n_states, n_states), dtype=np.float32)
-    for i_key, v in transition_matrix.items():
-        i = STATE_MAP[i_key]
-        for j_key, prob in v.items():
-            j = STATE_MAP[j_key]
-            trans_matrix[i, j] = prob
+def create_trans_matrix(transition_matrix_file: os.PathLike) -> pl.DataFrame:
+    """Reads in a transition matrix file.
 
-    return trans_matrix
+    Parameters
+    ==========
+    transition_matrix_file: str
+        .yaml file containing transition matrix information
+
+    Returns
+    =======
+    pl.Dataframe
+        Dataframe containing disease state transition probabilities
+    """
+    # Note: type ignored because the type hinting for polars read_json needs updating
+    return pl.read_json(
+        transition_matrix_file,  # type: ignore
+        schema_overrides={"state": STATE_ENUM},
+    ).fill_null(0)
