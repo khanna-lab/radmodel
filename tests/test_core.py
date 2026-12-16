@@ -86,11 +86,17 @@ def test_select_next_place_morning(fresh_model):
     )
 
 
-def test_transition(fresh_model):
-    fresh_model.current_agent_data.with_columns(next_transition=0)
-    agents = fresh_model.current_agent_data
-    fresh_model.transition(0)
-    agents = fresh_model.current_agent_data.join(agents, on="agent_id")
+def test_transition(fresh_model_no_mock):
+    fresh_model_no_mock.current_agent_data = (
+        fresh_model_no_mock.current_agent_data.with_columns(
+            next_transition=pl.when(pl.col("state") == "susceptible")
+            .then(100)
+            .otherwise(0)
+        )
+    )
+    agents = fresh_model_no_mock.current_agent_data
+    fresh_model_no_mock.transition(0)
+    agents = fresh_model_no_mock.current_agent_data.join(agents, on="agent_id")
     # test susceptibles stay susceptible
     assert (
         agents.filter(pl.col("state_right") == "susceptible")
@@ -118,8 +124,11 @@ def test_transition(fresh_model):
         .item()
     )
 
+
 def test_transition_wrong_timestep(fresh_model):
-    fresh_model.current_agent_data.with_columns(next_transition=0)
+    fresh_model.current_agent_data = fresh_model.current_agent_data.with_columns(
+        next_transition=0
+    )
     agents = fresh_model.current_agent_data
     fresh_model.transition(1)
     agents = fresh_model.current_agent_data.join(agents, on="agent_id")
@@ -145,7 +154,7 @@ def test_transition_wrong_timestep(fresh_model):
             .then(True)
             .otherwise(False)
             .alias("truth")
-        ).select(pl.col("truth").all()).item()
+        )
+        .select(pl.col("truth").all())
+        .item()
     ), "Agent state should not update if transition time does not match current tick"
-
-

@@ -261,7 +261,7 @@ class Model:
         transition_matrix = (
             agent_data_with_prob.filter(pl.col("next_transition") == tick)
             .with_columns(
-                pl.concat_list(pl.exclude(["agent_id", "state"]))
+                pl.concat_list(pl.exclude(["agent_id", "state", "next_transition"]))
                 .map_elements(
                     lambda x: self.rng.choice(cols, p=x), return_dtype=pl.String
                 )
@@ -279,6 +279,21 @@ class Model:
                 .fill_null(pl.col("previous_state"))
                 .alias("state")
                 .cast(STATE_ENUM)
+            )
+            .with_columns(
+                next_transition=pl.when(pl.col("state") == "exposed")
+                .then(
+                    pl.lit(
+                        (
+                            self.rng.gamma(
+                                self.duration_matrix[pl.col("state").item()],
+                                len(self.current_agent_data),
+                            )
+                            * TICKS_PER_DAY
+                        ).astype(int)
+                    )
+                )
+                .otherwise(pl.col("next_transition"))
             )
         )
 
@@ -444,34 +459,35 @@ class Model:
         self._log(tick)
 
 
-def create_duration_matrix(params: dict[str, float]):
+def create_duration_matrix(params: dict[str, float]) -> pl.DataFrame:
     # 8 states, but we won"t use all of them (e.g. dead duration)
-    durations = np.zeros((len(STATE_MAP), 2), dtype=np.float32)
-    durations[EXPOSED] = (
+    state = ["exposed", "infected_asymp", "infected_symp", "presymptomatic"]
+    durations["exposed"] = (
         params["exposed_duration_k"],
         params["exposed_duration_mean"] / params["exposed_duration_k"],
     )
-    durations[INFECTED_ASYMP] = (
+    durations["infected_asymp"] = (
         params["asymptomatic_duration_k"],
         params["asymptomatic_duration_mean"] / params["asymptomatic_duration_k"],
     )
-    durations[INFECTED_SYMP] = (
+    durations["infected_symp"] = (
         params["symptomatic_duration_k"],
         params["symptomatic_duration_mean"] / params["symptomatic_duration_k"],
     )
-    durations[PRESYMPTOMATIC] = (
+    durations["presymptomatic"] = (
         params["presymptomatic_duration_k"],
         params["presymptomatic_duration_mean"] / params["presymptomatic_duration_k"],
     )
-    durations[HOSPITALIZED] = (
+    durations["hospitalized"] = (
         params["hospital_duration_k"],
         params["hospital_duration_mean"] / params["hospital_duration_k"],
     )
-    durations[RECOVERED] = (
+    durations["recovered"] = (
         params["recovered_duration_k"],
         params["recovered_duration_mean"] / params["recovered_duration_k"],
     )
-    return durations
+    assert False, durations
+    return pl.DataFrame(durations)
 
 
 def create_trans_matrix(transition_matrix_file: os.PathLike) -> pl.DataFrame:
