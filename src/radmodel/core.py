@@ -172,20 +172,22 @@ class Model:
         ).with_columns(state=pl.col("state").cast(STATE_ENUM))
 
         max_int = np.iinfo(np.uint32).max
-        self.current_agent_data = self.current_agent_data.with_columns(
-            next_transition=pl.when(pl.col("state") == "exposed")
-            .then(
-                pl.lit(
-                    (
-                        self.rng.gamma(
-                            *self.duration_matrix["exposed"],
-                            size=len(self.current_agent_data),
-                        )
+        self.current_agent_data = (
+            self.current_agent_data.join(self.duration_matrix, on="state", how="left")
+            .with_columns(
+                pl.struct(["k", "scale"])
+                .map_batches(
+                    lambda s: pl.Series(
+                        self.rng.gamma(s.struct.field("k"), s.struct.field("scale"))
                         * TICKS_PER_DAY
-                    ).astype(int)
+                    ),
+                    return_dtype=pl.Float64,
                 )
+                .fill_nan(pl.lit(max_int))
+                .cast(pl.Int64)
+                .alias("next_transition")
             )
-            .otherwise(pl.lit(max_int))
+            .drop(["k", "scale"])
         )
 
     def _init_logging(self, comm: MPI.Intracomm, params: dict):
@@ -300,13 +302,22 @@ class Model:
                 .alias("state")
                 .cast(STATE_ENUM)
             )
+            .join(self.duration_matrix, on="state", how="left")
             .with_columns(
-                pl.struct(["k", "scale"]).map_batches(
-                    lambda s: pl.Series(self.rng.gamma(shape=s.struct.field("shape")))
+                pl.struct(["k", "scale"])
+                .map_batches(
+                    lambda s: pl.Series(
+                        self.rng.gamma(s.struct.field("k"), s.struct.field("scale"))
+                        * TICKS_PER_DAY
+                        + tick
+                    ),
+                    return_dtype=pl.Float64,
                 )
+                .fill_nan(pl.col("next_transition"))
+                .cast(pl.Int64)
+                .alias("next_transition")
             )
-        )
-        assert False, self.current_agent_data.select(["next_transition", "state"])
+        ).drop(["random", "previous_state", "k", "scale"])
 
     def update_disease_state(self, tick: int) -> None:
         # TODO this needs to be updated to calculate based on a df + the place counts e.g.
@@ -470,34 +481,47 @@ class Model:
         self._log(tick)
 
 
-def create_duration_matrix(params: dict[str, float]) -> dict:
-    return {
-        "exposed": [
-            params["exposed_duration_k"],
-            params["exposed_duration_mean"] / params["exposed_duration_k"],
+def create_duration_matrix(params: dict[str, float]) -> pl.DataFrame:
+    return pl.from_dicts(
+        [
+            {
+                "state": "exposed",
+                "k": params["exposed_duration_k"],
+                "scale": params["exposed_duration_mean"] / params["exposed_duration_k"],
+            },
+            {
+                "state": "infected_asymp",
+                "k": params["asymptomatic_duration_k"],
+                "scale": params["asymptomatic_duration_mean"]
+                / params["asymptomatic_duration_k"],
+            },
+            {
+                "state": "infected_symp",
+                "k": params["symptomatic_duration_k"],
+                "scale": params["symptomatic_duration_mean"]
+                / params["symptomatic_duration_k"],
+            },
+            {
+                "state": "presymptomatic",
+                "k": params["presymptomatic_duration_k"],
+                "scale": params["presymptomatic_duration_mean"]
+                / params["presymptomatic_duration_k"],
+            },
+            {
+                "state": "hospitalized",
+                "k": params["hospital_duration_k"],
+                "scale": params["hospital_duration_mean"]
+                / params["hospital_duration_k"],
+            },
+            {
+                "state": "recovered",
+                "k": params["recovered_duration_k"],
+                "scale": params["recovered_duration_mean"]
+                / params["recovered_duration_k"],
+            },
         ],
-        "infected_asymp": [
-            params["asymptomatic_duration_k"],
-            params["asymptomatic_duration_mean"] / params["asymptomatic_duration_k"],
-        ],
-        "infected_symp": [
-            params["symptomatic_duration_k"],
-            params["symptomatic_duration_mean"] / params["symptomatic_duration_k"],
-        ],
-        "presymptomatic": [
-            params["presymptomatic_duration_k"],
-            params["presymptomatic_duration_mean"]
-            / params["presymptomatic_duration_k"],
-        ],
-        "hospitalized": [
-            params["hospital_duration_k"],
-            params["hospital_duration_mean"] / params["hospital_duration_k"],
-        ],
-        "recovered": [
-            params["recovered_duration_k"],
-            params["recovered_duration_mean"] / params["recovered_duration_k"],
-        ],
-    }
+        schema_overrides={"state": STATE_ENUM},
+    )
 
 
 def create_trans_matrix(transition_matrix_file: os.PathLike) -> pl.DataFrame:

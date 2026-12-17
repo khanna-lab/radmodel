@@ -44,7 +44,9 @@ def test_init_model(model_params, fresh_model, mock_results, residents, places_o
     )
     assert len(exposed.select(pl.col("next_transition")).unique()) == len(
         exposed.select(pl.col("next_transition"))
-    ), "Next transition values should be varied."
+    ), (
+        f"Next transition values should be varied. Currently all {exposed.select(pl.col('next_transition')).unique().item()}"
+    )
     assert_series_equal(
         fresh_model.current_agent_data["state"].cast(pl.String),
         pl.Series("state", mock_results),
@@ -94,9 +96,11 @@ def test_transition(fresh_model_no_mock):
             .otherwise(0)
         )
     )
-    agents = fresh_model_no_mock.current_agent_data
+    pre_transition_agents = fresh_model_no_mock.current_agent_data
     fresh_model_no_mock.transition(0)
-    agents = fresh_model_no_mock.current_agent_data.join(agents, on="agent_id")
+    agents = fresh_model_no_mock.current_agent_data.join(
+        pre_transition_agents, on="agent_id"
+    )
     # test susceptibles stay susceptible
     assert (
         agents.filter(pl.col("state_right") == "susceptible")
@@ -122,6 +126,10 @@ def test_transition(fresh_model_no_mock):
         )
         .select(pl.col("truth").all())
         .item()
+    )
+
+    assert (
+        pre_transition_agents.columns == fresh_model_no_mock.current_agent_data.columns
     )
 
 
