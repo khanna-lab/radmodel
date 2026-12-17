@@ -18,6 +18,7 @@ from .common import (
     STATE_ENUM,
     SUSCEPTIBLE,
     TICKS_PER_DAY,
+    searchsorted2d,
 )
 from .population import (
     P_CURRENT_PLACE_IDX,
@@ -239,8 +240,10 @@ class Model:
         self.place_data.update_counts(self.current_agent_data)
         self.place_data.update_infected_counts(self.current_agent_data)
 
-    def get_durations(self, state: str, tick: int) -> pl.Expr:
+    def get_durations(self, state, tick: int) -> pl.Expr:
         """Randomly draw durations for each agent."""
+        # for state in STATE_ENUM.categories:
+        #     yield (pl.col(""))
         return (
             pl.when(pl.col("state") == state)
             .then(
@@ -269,31 +272,26 @@ class Model:
 
         """
 
-        cols = self.trans_matrix.columns
-        cols.remove("state")
         # Combine the probability matrix with the current agents
-        agent_data_with_prob = self.current_agent_data.select(
-            ["agent_id", "state", "next_transition"]
-        ).join(self.trans_matrix, on="state", how="left")
-
-        # Use probabilities to determine new state
-        # this concatenates the probability columns into a single list-type column and makes a choice for each line
-        transition_matrix = (
-            agent_data_with_prob.filter(pl.col("next_transition") == tick)
-            .with_columns(
-                pl.concat_list(pl.exclude(["agent_id", "state", "next_transition"]))
-                .map_elements(
-                    lambda x: self.rng.choice(cols, p=x), return_dtype=pl.String
-                )
-                .alias("random")
-            )
-            .select(["agent_id", "random"])
+        agent_data_with_prob = (
+            self.current_agent_data.select(["agent_id", "state", "next_transition"])
+            .join(self.trans_matrix, on="state", how="left")
+            .filter(pl.col("next_transition") == tick)
         )
+
+        # choose next agent state. see https://stackoverflow.com/questions/79185070/how-to-sample-values-based-on-probabilities-with-polars-like-numpy-random-choice
+        tmp = agent_data_with_prob.drop(["agent_id", "state"])
+        cols = np.array(tmp.columns)
+        cum_prob = np.add.accumulate(tmp.to_numpy(), axis=1)
+        r = np.random.random(len(cum_prob))
+        agent_data_with_prob = agent_data_with_prob.with_columns(
+            random=cols[searchsorted2d(cum_prob, r)]
+        ).select(["agent_id", "random"])
 
         # join the current agent data with the newly selected updated states
         self.current_agent_data = (
             self.current_agent_data.join(
-                transition_matrix, on=pl.col("agent_id"), how="left"
+                agent_data_with_prob, on=pl.col("agent_id"), how="left"
             )
             .with_columns(pl.col("state").alias("previous_state"))
             .with_columns(
@@ -301,15 +299,14 @@ class Model:
                 .fill_null(pl.col("previous_state"))
                 .alias("state")
                 .cast(STATE_ENUM)
-            )  # TO_REVIEW it doesn't seem like this can be done more easily?
-            .with_columns(self.get_durations("exposed", tick))
-            .with_columns(self.get_durations("infected_asymp", tick))
-            .with_columns(self.get_durations("infected_symp", tick))
-            .with_columns(self.get_durations("presymptomatic", tick))
-            .with_columns(self.get_durations("hospitalized", tick))
-            .with_columns(self.get_durations("recovered", tick))
+            )
+            .with_columns(
+                pl.struct(["k", "scale"]).map_batches(
+                    lambda s: pl.Series(self.rng.gamma(shape=s.struct.field("shape")))
+                )
+            )
         )
-        # assert False, self.current_agent_data.select(["next_transition", "state"])
+        assert False, self.current_agent_data.select(["next_transition", "state"])
 
     def update_disease_state(self, tick: int) -> None:
         # TODO this needs to be updated to calculate based on a df + the place counts e.g.
