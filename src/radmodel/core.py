@@ -309,8 +309,11 @@ class Model:
         # choose next agent state. see https://stackoverflow.com/questions/79185070/how-to-sample-values-based-on-probabilities-with-polars-like-numpy-random-choice
         tmp = agent_data_with_prob.drop(["agent_id", "state"])
         cols = np.array(tmp.columns)
+        # make probabilities cumulative
         cum_prob = np.add.accumulate(tmp.to_numpy(), axis=1)
-        r = np.random.random(len(cum_prob))
+        # get a random number for each row
+        r = self.rng.random(len(cum_prob))
+        # use random number to do a 2d search within the df for the correct column
         agent_data_with_prob = agent_data_with_prob.with_columns(
             random=cols[searchsorted2d(cum_prob, r)]
         ).select(["agent_id", "random"])
