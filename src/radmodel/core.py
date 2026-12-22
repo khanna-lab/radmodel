@@ -1,3 +1,4 @@
+import os
 from dataclasses import dataclass
 from typing import Any
 
@@ -14,9 +15,10 @@ from .common import (
     INFECTED_SYMP,
     PRESYMPTOMATIC,
     RECOVERED,
-    STATE_MAP,
+    STATE_ENUM,
     SUSCEPTIBLE,
     TICKS_PER_DAY,
+    searchsorted2d,
 )
 from .population import (
     P_CURRENT_PLACE_IDX,
@@ -91,8 +93,8 @@ class Model:
         agent_data: pl.DataFrame,
         place_data: Places,
         stoe: float,
-        trans_matrix: np.ndarray,
-        duration_matrix: np.ndarray,
+        trans_matrix_file: os.PathLike,
+        duration_matrix: dict,
         rng: np.random.Generator,
         params: dict[str, Any],
     ):
@@ -111,9 +113,9 @@ class Model:
             This object contains place data and methods to update counts of agents.
         stoe : float
             The standard time of exposure.
-        trans_matrix : np.array
-            The transmission matrix.
-        duration_matrix : np.array
+        trans_matrix_file : os.PathLike
+            File holding information for disease transition.
+        duration_matrix : pl.DataFrame
             The duration matrix.
         rng : np.random.Generator
             The random number generator.
@@ -125,8 +127,8 @@ class Model:
         self.place_data = place_data
 
         self.stoe: np.float32 = np.float32(stoe)
-        self.trans_matrix: np.ndarray = trans_matrix.cumsum(axis=1)
-        self.duration_matrix: np.ndarray = duration_matrix
+        self.trans_matrix: pl.DataFrame = create_trans_matrix(trans_matrix_file)
+        self.duration_matrix: dict = duration_matrix
         self.params = params
         self.comm = comm
 
@@ -161,28 +163,21 @@ class Model:
             Number of agents to expose
 
         """
-        k, scale = self.duration_matrix[EXPOSED]
-
         # randomly select agent states
         self.current_agent_data = self.current_agent_data.with_columns(
             state=self.rng.permutation(
                 ["susceptible"] * (self.agent_data.shape[0] - n_exposed)
                 + ["exposed"] * n_exposed
             ),
-        )
+        ).with_columns(state=pl.col("state").cast(STATE_ENUM))
 
         max_int = np.iinfo(np.uint32).max
+        # get exposed duration or set next transition to never be hit if susceptible
         self.current_agent_data = self.current_agent_data.with_columns(
-            next_transition=pl.when(pl.col("state") == "exposed")
-            .then(
-                pl.lit(
-                    (
-                        np.random.gamma(k, scale, len(self.current_agent_data))
-                        * TICKS_PER_DAY
-                    ).astype(int)
-                )
-            )
-            .otherwise(pl.lit(max_int))
+            pl.when(pl.col("state") == "exposed")
+            .then(self.get_transition_time("exposed", 0))
+            .otherwise(max_int)
+            .alias("next_transition")
         )
 
     def _init_logging(self, comm: MPI.Intracomm, params: dict):
@@ -236,6 +231,107 @@ class Model:
         # get total and infected counts for each state and place
         self.place_data.update_counts(self.current_agent_data)
         self.place_data.update_infected_counts(self.current_agent_data)
+
+    def get_transition_time(self, state: str, tick: int) -> pl.Expr:
+        """Creates pl expression to randomly draw a next transition time given an agent state.
+
+        Parameters
+        ==========
+        state: str
+            The state to build an expression for.
+        tick: int
+            The current timesteps.
+
+        Returns
+        =======
+        pl.Expression
+            A polars expression for drawing duration.
+        """
+        # draw random gamma given duration matrix, convert from time to tick, add current tick to get time instead of duration
+        return pl.lit(
+            (
+                self.rng.gamma(
+                    *self.duration_matrix[state], size=len(self.current_agent_data)
+                )
+                * TICKS_PER_DAY
+                + tick
+            ).astype(int)
+        )
+
+    def get_transition_times(self, tick) -> pl.Expr:
+        """Creates pl expression to randomly draw a next transition time for all agent states..
+
+        Parameters
+        ==========
+        tick: int
+            The current timesteps.
+
+        Returns
+        =======
+        pl.Expression
+            A polars expression for drawing duration.
+        """
+        # Get states that have next transition times
+        states = [
+            state
+            for state in STATE_ENUM.categories
+            if state not in ["susceptible", "dead"]
+        ]
+        # Create a pl.Expr by coalescing a list of `when` statements with fallback
+        expr = pl.coalesce(
+            *[
+                pl.when(pl.col("state") == state).then(
+                    self.get_transition_time(state, tick)
+                )
+                for state in states
+            ],
+            pl.col("next_transition"),  # keep existing column if no next transition
+        ).alias("next_transition")
+        return expr
+
+    def transition(self, tick: int):
+        """Transitions agents
+
+        Parameters
+        ==========
+        tick: int
+        The current tick in the simulation.
+
+        """
+
+        # Combine the probability matrix with the current agents
+        agent_data_with_prob = (
+            self.current_agent_data.select(["agent_id", "state", "next_transition"])
+            .join(self.trans_matrix, on="state", how="left")
+            .filter(pl.col("next_transition") == tick)
+        )
+
+        # choose next agent state. see https://stackoverflow.com/questions/79185070/how-to-sample-values-based-on-probabilities-with-polars-like-numpy-random-choice
+        tmp = agent_data_with_prob.drop(["agent_id", "state"])
+        cols = np.array(tmp.columns)
+        # make probabilities cumulative
+        cum_prob = np.add.accumulate(tmp.to_numpy(), axis=1)
+        # get a random number for each row
+        r = self.rng.random(len(cum_prob))
+        # use random number to do a 2d search within the df for the correct column
+        agent_data_with_prob = agent_data_with_prob.with_columns(
+            random=cols[searchsorted2d(cum_prob, r)]
+        ).select(["agent_id", "random"])
+
+        # join the current agent data with the newly selected updated states
+        self.current_agent_data = (
+            self.current_agent_data.join(
+                agent_data_with_prob, on=pl.col("agent_id"), how="left"
+            )
+            .with_columns(pl.col("state").alias("previous_state"))
+            .with_columns(
+                pl.col("random")
+                .fill_null(pl.col("previous_state"))
+                .alias("state")
+                .cast(STATE_ENUM)
+            )
+            .with_columns(self.get_transition_times(tick))
+        ).drop(["random", "previous_state"])
 
     def update_disease_state(self, tick: int) -> None:
         # TODO this needs to be updated to calculate based on a df + the place counts e.g.
@@ -399,43 +495,51 @@ class Model:
         self._log(tick)
 
 
-def create_duration_matrix(params: dict[str, float]):
-    # 8 states, but we won"t use all of them (e.g. dead duration)
-    durations = np.zeros((len(STATE_MAP), 2), dtype=np.float32)
-    durations[EXPOSED] = (
-        params["exposed_duration_k"],
-        params["exposed_duration_mean"] / params["exposed_duration_k"],
-    )
-    durations[INFECTED_ASYMP] = (
-        params["asymptomatic_duration_k"],
-        params["asymptomatic_duration_mean"] / params["asymptomatic_duration_k"],
-    )
-    durations[INFECTED_SYMP] = (
-        params["symptomatic_duration_k"],
-        params["symptomatic_duration_mean"] / params["symptomatic_duration_k"],
-    )
-    durations[PRESYMPTOMATIC] = (
-        params["presymptomatic_duration_k"],
-        params["presymptomatic_duration_mean"] / params["presymptomatic_duration_k"],
-    )
-    durations[HOSPITALIZED] = (
-        params["hospital_duration_k"],
-        params["hospital_duration_mean"] / params["hospital_duration_k"],
-    )
-    durations[RECOVERED] = (
-        params["recovered_duration_k"],
-        params["recovered_duration_mean"] / params["recovered_duration_k"],
-    )
-    return durations
+def create_duration_matrix(params: dict[str, float]) -> dict:
+    return {
+        "exposed": [
+            params["exposed_duration_k"],
+            params["exposed_duration_mean"] / params["exposed_duration_k"],
+        ],
+        "infected_asymp": [
+            params["asymptomatic_duration_k"],
+            params["asymptomatic_duration_mean"] / params["asymptomatic_duration_k"],
+        ],
+        "infected_symp": [
+            params["symptomatic_duration_k"],
+            params["symptomatic_duration_mean"] / params["symptomatic_duration_k"],
+        ],
+        "presymptomatic": [
+            params["presymptomatic_duration_k"],
+            params["presymptomatic_duration_mean"]
+            / params["presymptomatic_duration_k"],
+        ],
+        "hospitalized": [
+            params["hospital_duration_k"],
+            params["hospital_duration_mean"] / params["hospital_duration_k"],
+        ],
+        "recovered": [
+            params["recovered_duration_k"],
+            params["recovered_duration_mean"] / params["recovered_duration_k"],
+        ],
+    }
 
 
-def create_trans_matrix(transition_matrix: dict[str, dict[str, float]]):
-    n_states = len(STATE_MAP)
-    trans_matrix = np.zeros((n_states, n_states), dtype=np.float32)
-    for i_key, v in transition_matrix.items():
-        i = STATE_MAP[i_key]
-        for j_key, prob in v.items():
-            j = STATE_MAP[j_key]
-            trans_matrix[i, j] = prob
+def create_trans_matrix(transition_matrix_file: os.PathLike) -> pl.DataFrame:
+    """Reads in a transition matrix file.
 
-    return trans_matrix
+    Parameters
+    ==========
+    transition_matrix_file: str
+        .yaml file containing transition matrix information
+
+    Returns
+    =======
+    pl.Dataframe
+        Dataframe containing disease state transition probabilities
+    """
+    # Note: type ignored because the type hinting for polars read_json needs updating
+    return pl.read_json(
+        transition_matrix_file,  # type: ignore
+        schema_overrides={"state": STATE_ENUM},
+    ).fill_null(0)
