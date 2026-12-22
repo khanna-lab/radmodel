@@ -94,7 +94,7 @@ class Model:
         place_data: Places,
         stoe: float,
         trans_matrix_file: os.PathLike,
-        duration_matrix: pl.DataFrame,
+        duration_matrix: dict,
         rng: np.random.Generator,
         params: dict[str, Any],
     ):
@@ -113,8 +113,8 @@ class Model:
             This object contains place data and methods to update counts of agents.
         stoe : float
             The standard time of exposure.
-        trans_matrix : pl.DataFrame
-            The transition matrix.
+        trans_matrix_file : os.PathLike
+            File holding information for disease transition.
         duration_matrix : pl.DataFrame
             The duration matrix.
         rng : np.random.Generator
@@ -128,7 +128,7 @@ class Model:
 
         self.stoe: np.float32 = np.float32(stoe)
         self.trans_matrix: pl.DataFrame = create_trans_matrix(trans_matrix_file)
-        self.duration_matrix: pl.DataFrame = duration_matrix
+        self.duration_matrix: dict = duration_matrix
         self.params = params
         self.comm = comm
 
@@ -496,7 +496,6 @@ class Model:
 
 
 def create_duration_matrix(params: dict[str, float]) -> dict:
-
     return {
         "exposed": [
             params["exposed_duration_k"],
