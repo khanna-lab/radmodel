@@ -258,7 +258,7 @@ class Model:
             ).astype(int)
         )
 
-    def get_transition_times(self, tick):
+    def get_transition_times(self, tick) -> pl.Expr:
         """Creates pl expression to randomly draw a next transition time for all agent states..
 
         Parameters
